@@ -8,7 +8,7 @@ No backend and no sign-up. PDFs never leave your browser.
 
 ## Features
 
-- **Drag and drop PDFs into a 3D basket.** Each PDF flies in, spins over the basket while it is read, then drops in. You can add several PDFs and mix them in one test.
+- **Drop PDFs into a real-time 3D tray** (React Three Fiber). Each PDF flies in as a sheet of paper, hovers with a scan line while it is read, then settles onto the stack. You can add several PDFs and mix them in one test.
 - **Automatic understanding of the book**
   - Skips cover pages, "how to use" pages, rulebooks, vocabulary lists and score sheets.
   - Detects topics and sections, for example `General Knowledge - Science (64 MCQs)` or `PART 3: SENTENCE EQUIVALENCE`.
@@ -19,8 +19,12 @@ No backend and no sign-up. PDFs never leave your browser.
 - **Two modes**
   - *Exam mode:* answer everything, then get a score, a per-topic breakdown and a full review. Wrong answers show the correct answer and the reason from the book.
   - *Practice mode:* instant right or wrong feedback after each question, with confetti, sounds and the explanation.
+- **Listen & learn.** Questions are read aloud, each followed by only its correct answer (and optionally the explanation), with auto-advance, shuffle, adjustable speed and pause, and your place remembered. Pick your device's voices (instant, offline) or the **natural Kokoro AI voice**. Kokoro is free, runs fully in your browser in a Web Worker, and is downloaded once (about 90 MB) and then cached.
+- **Read aloud during tests.** A Read button (or `R`) speaks the question and its options. Auto-read can do this for every question, and in practice mode it also speaks the answer after you check.
 - **Study mode.** Browse a whole bank with answers shown or hidden ("cover test"), with search and topic filters.
-- Optional time limit, flags, a question navigator, keyboard shortcuts (`A–F` or `1–6`, `Enter`, `← →`), save and resume, retry only the questions you missed, attempt history, and a mobile layout.
+- **Review that is easy to scan.** Results open on your wrong answers. Each row shows your answer next to the correct one and expands for the options, the reason, and a Listen button.
+- Optional time limit, flags, a question navigator, keyboard shortcuts (`A–F` or `1–6`, `Enter`, `← →`, `R`), save and resume, retry only the questions you missed, attempt history, and browser back-button support.
+- **Responsive and accessible:** a hamburger menu on small screens, 44 px touch targets, visible focus rings, screen-reader labels, and reduced-motion support.
 
 ## Tested PDFs
 
@@ -88,11 +92,12 @@ If a PDF has unusual front matter, use **Advanced: limit page range** under the 
 
 ## Tech
 
-Next.js (App Router), React, TypeScript, Tailwind CSS, `pdfjs-dist` for text extraction, `motion` for 3D animations, `canvas-confetti`, and `lucide-react` icons. Banks are stored in IndexedDB. Progress and history are kept in localStorage.
+Next.js (App Router), React, TypeScript, Tailwind CSS v4, `pdfjs-dist` for text extraction, `three` with `@react-three/fiber` and `@react-three/drei` for the 3D tray, `motion` for UI animation, `kokoro-js` for the AI voice, `canvas-confetti`, and `lucide-react` icons. Banks are stored in IndexedDB. Progress and history are kept in localStorage.
 
 ```
 src/lib/extract.ts   PDF → page text (shared by the browser and the Node test script)
 src/lib/parser.ts    page text → questions, options, answers, explanations, passages
 src/lib/quiz.ts      mixing, scoring
+src/lib/tts.ts       device voices + Kokoro (src/workers/tts.worker.ts)
 src/components/      UI (upload basket, library, quiz, results, study)
 ```

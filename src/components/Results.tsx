@@ -2,145 +2,147 @@
 
 import confetti from "canvas-confetti";
 import { animate, AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
-import { CheckCircle2, Clock, Home, Lightbulb, MinusCircle, RotateCcw, Trophy, XCircle, Repeat } from "lucide-react";
+import { CheckCircle2, ChevronDown, Clock, Flag, Home, Lightbulb, ListChecks, MinusCircle, Repeat, RotateCcw, Volume2, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { formatDuration, isAnswered, isCorrect, letterFor, type TestItem, type TestSession } from "@/lib/quiz";
+import { answerScript, explanationScript, questionScript } from "@/lib/speech";
 import { sfx } from "@/lib/sound";
+import { isCancel, tts } from "@/lib/tts";
+import { usePrefs } from "./prefs";
 import { OptionsBlock, PassagePanel, RichStem } from "./QuestionView";
 
-type Filter = "all" | "wrong" | "correct" | "skipped" | "flagged";
+type Filter = "all" | "wrong" | "skipped" | "correct" | "flagged";
 
-function grade(pct: number) {
-  if (pct >= 90) return { title: "Outstanding!", sub: "You know this material well.", color: "from-emerald-300 to-cyan-300" };
-  if (pct >= 75) return { title: "Great job!", sub: "Almost there. Go over the ones you missed.", color: "from-cyan-300 to-violet-300" };
-  if (pct >= 50) return { title: "Good effort", sub: "Read the explanations below, then try again.", color: "from-amber-200 to-fuchsia-300" };
-  return { title: "Keep practicing", sub: "Every wrong answer below shows the right one and why.", color: "from-rose-300 to-fuchsia-300" };
+function verdict(pct: number) {
+  if (pct >= 90) return { title: "Outstanding", sub: "You know this material well." };
+  if (pct >= 75) return { title: "Great work", sub: "Nearly there. Go over the few you missed." };
+  if (pct >= 50) return { title: "Good effort", sub: "Read the explanations below, then retry the misses." };
+  return { title: "Keep practising", sub: "Every miss below shows the right answer and why." };
 }
 
 function ScoreRing({ pct }: { pct: number }) {
   const v = useMotionValue(0);
   const [shown, setShown] = useState(0);
-  const dash = useTransform(v, (x) => `${(x / 100) * 565.5} 565.5`);
+  const C = 2 * Math.PI * 88;
+  const dash = useTransform(v, (x) => `${(x / 100) * C} ${C}`);
   useEffect(() => {
-    const c = animate(v, pct, { duration: 1.8, ease: [0.16, 1, 0.3, 1], onUpdate: (x) => setShown(Math.round(x)) });
+    const c = animate(v, pct, { duration: 1.6, ease: [0.16, 1, 0.3, 1], onUpdate: (x) => setShown(Math.round(x)) });
     return () => c.stop();
   }, [pct, v]);
+  const color = pct >= 75 ? "var(--color-ok)" : pct >= 50 ? "var(--color-accent)" : pct >= 30 ? "var(--color-warn)" : "var(--color-bad)";
   return (
     <motion.div
-      initial={{ rotateX: 60, scale: 0.6, opacity: 0 }}
+      initial={{ rotateX: 50, scale: 0.85, opacity: 0 }}
       animate={{ rotateX: 0, scale: 1, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 90, damping: 14 }}
+      transition={{ type: "spring", stiffness: 110, damping: 16 }}
       style={{ transformPerspective: 800 }}
-      className="relative h-52 w-52"
+      className="relative h-44 w-44 shrink-0 sm:h-48 sm:w-48"
+      role="img"
+      aria-label={`Score ${pct} percent`}
     >
-      <div className="absolute inset-4 rounded-full bg-violet-600/30 blur-2xl" />
-      <svg viewBox="0 0 200 200" className="relative h-full w-full -rotate-90">
-        <defs>
-          <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#22e3ff" />
-            <stop offset="50%" stopColor="#8b5cf6" />
-            <stop offset="100%" stopColor="#f472b6" />
-          </linearGradient>
-        </defs>
-        <circle cx="100" cy="100" r="90" stroke="rgba(255,255,255,0.08)" strokeWidth="14" fill="none" />
-        <motion.circle cx="100" cy="100" r="90" stroke="url(#ring)" strokeWidth="14" fill="none" strokeLinecap="round" style={{ strokeDasharray: dash }} />
+      <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90">
+        <circle cx="100" cy="100" r="88" stroke="var(--color-surface-3)" strokeWidth="12" fill="none" />
+        <motion.circle cx="100" cy="100" r="88" stroke={color} strokeWidth="12" fill="none" strokeLinecap="round" style={{ strokeDasharray: dash }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <div className="text-5xl font-black tabular-nums text-white">{shown}%</div>
-        <div className="text-xs font-semibold uppercase tracking-widest text-violet-200/60">score</div>
+        <div className="text-5xl font-semibold tabular-nums tracking-tight">{shown}%</div>
+        <div className="text-xs text-faint">score</div>
       </div>
     </motion.div>
   );
 }
 
-function ReviewCard({ item, chosen, index, flagged }: { item: TestItem; chosen: number[][] | null; index: number; flagged: boolean }) {
+function ReviewRow({ item, chosen, index, flagged, open, onToggle }: { item: TestItem; chosen: number[][] | null; index: number; flagged: boolean; open: boolean; onToggle: () => void }) {
+  const { prefs } = usePrefs();
   const ok = isCorrect(item.q, chosen);
   const answered = isAnswered(item, chosen);
   const status = ok ? "correct" : answered ? "wrong" : "skipped";
   const yours = answered && chosen ? chosen.map((c, g) => c.map((o) => letterFor(item, g, o)).join(" & ")).join(", ") : "—";
   const right = item.q.answer ? item.q.answer.map((a, g) => a.map((o) => letterFor(item, g, o)).join(" & ")).join(", ") : "?";
+  const textOf = (sel: number[][] | null) => (sel ? sel.map((c, g) => c.map((o) => item.q.groups[g].options[o]?.text).join(" & ")).join(", ") : "");
+  const yoursText = answered ? textOf(chosen) : "";
+  const rightText = item.q.answerText || textOf(item.q.answer);
+  const Icon = status === "correct" ? CheckCircle2 : status === "wrong" ? XCircle : MinusCircle;
+  const tone = status === "correct" ? "text-ok" : status === "wrong" ? "text-bad" : "text-warn";
+
+  const listen = () =>
+    tts
+      .speak(`${questionScript(item, index + 1, false)} ${answerScript(item.q, (g, o) => letterFor(item, g, o))} ${explanationScript(item.q)}`, {
+        engine: prefs.engine,
+        voice: prefs.engine === "kokoro" ? prefs.kokoroVoice : prefs.voice,
+        rate: prefs.rate,
+      })
+      .catch((e) => !isCancel(e) && console.warn(e));
+
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 30, rotateX: -15 }}
-      whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ type: "spring", stiffness: 140, damping: 20 }}
-      style={{ transformPerspective: 1000 }}
-      className={`glass overflow-hidden rounded-3xl border-l-4 ${status === "correct" ? "border-l-emerald-400" : status === "wrong" ? "border-l-rose-500" : "border-l-amber-400"}`}
-    >
-      <div className="p-5 sm:p-6">
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full bg-white/10 px-2.5 py-1 font-black text-white">Q{index + 1}</span>
-          {status === "correct" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2.5 py-1 font-bold text-emerald-200">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Correct
-            </span>
-          )}
-          {status === "wrong" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-1 font-bold text-rose-200">
-              <XCircle className="h-3.5 w-3.5" /> Wrong
-            </span>
-          )}
-          {status === "skipped" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-1 font-bold text-amber-200">
-              <MinusCircle className="h-3.5 w-3.5" /> Not answered
-            </span>
-          )}
-          {flagged && <span className="rounded-full bg-amber-400/15 px-2.5 py-1 font-semibold text-amber-200">Flagged</span>}
-          <span className="rounded-full border border-white/10 px-2.5 py-1 text-violet-200/70">{item.q.section}</span>
-          <span className="text-violet-200/40">
-            {item.bankName} · original #{item.q.number}, page {item.q.page}
+    <motion.li layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} className="panel overflow-hidden rounded-xl">
+      <button onClick={onToggle} aria-expanded={open} className="flex w-full items-start gap-3 p-4 text-left">
+        <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${tone}`} aria-label={status} />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint">
+            <span className="font-medium text-muted">Q{index + 1}</span>
+            <span>{item.q.section}</span>
+            {flagged && (
+              <span className="inline-flex items-center gap-1 text-warn">
+                <Flag className="h-3 w-3" /> flagged
+              </span>
+            )}
           </span>
-        </div>
-        {item.q.passage && <PassagePanel title={item.q.passage.title} text={item.q.passage.text} defaultOpen={false} />}
-        <div className="text-lg font-semibold leading-relaxed text-white">
-          <RichStem text={item.q.stem} />
-        </div>
-        <div className="mt-4">
-          <OptionsBlock item={item} chosen={chosen} reveal />
-        </div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <div className={`rounded-2xl px-4 py-2.5 text-sm ${ok ? "bg-emerald-400/10 text-emerald-100" : "bg-rose-500/10 text-rose-100"}`}>
-            Your answer: <b>{yours}</b>
-          </div>
-          <div className="rounded-2xl bg-emerald-400/10 px-4 py-2.5 text-sm text-emerald-100">
-            Correct answer: <b>{right}</b>
-            {item.q.answerText ? <span className="text-emerald-200/80"> ({item.q.answerText})</span> : null}
-          </div>
-        </div>
-        {item.q.explanation ? (
-          <div className="mt-3 flex gap-2.5 rounded-2xl border border-amber-300/20 bg-amber-300/[0.07] p-4 text-sm leading-relaxed text-amber-50/90">
-            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-            <div>
-              <div className="mb-0.5 text-xs font-bold uppercase tracking-wider text-amber-200">
-                Why {item.q.tags?.length ? <span className="ml-1 rounded bg-amber-300/20 px-1.5 py-0.5 normal-case tracking-normal">{item.q.tags.join(", ")}</span> : null}
+          <span className={`mt-1 block text-[15px] leading-snug ${open ? "" : "line-clamp-2"}`}>
+            <RichStem text={item.q.stem} />
+          </span>
+          {!open && (
+            <span className="mt-2 flex flex-wrap gap-2 text-xs">
+              <span className={`max-w-full truncate rounded-md px-2 py-0.5 ${status === "correct" ? "bg-ok-soft text-ok" : status === "wrong" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"}`}>
+                You: {yours}
+                {yoursText ? ` · ${yoursText}` : ""}
+              </span>
+              {!ok && (
+                <span className="max-w-full truncate rounded-md bg-ok-soft px-2 py-0.5 text-ok">
+                  Answer: {right}
+                  {rightText ? ` · ${rightText}` : ""}
+                </span>
+              )}
+            </span>
+          )}
+        </span>
+        <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
+            <div className="border-t border-line px-4 pb-4 pt-4">
+              {item.q.passage && <PassagePanel title={item.q.passage.title} text={item.q.passage.text} defaultOpen={false} />}
+              <OptionsBlock item={item} chosen={chosen} reveal />
+              {item.q.explanation ? (
+                <div className="mt-4 flex gap-2.5 rounded-xl bg-surface-2 p-3.5 text-sm leading-relaxed text-muted">
+                  <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+                  <div>
+                    <span className="font-medium text-ink">Why: </span>
+                    {item.q.tags?.length ? <b className="mr-1 font-mono text-xs text-warn">{item.q.tags.join(", ")}</b> : null}
+                    {item.q.explanation}
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-faint">The PDF gives no explanation for this one.</p>
+              )}
+              <div className="mt-3 flex items-center justify-between text-xs text-faint">
+                <span>
+                  {item.bankName} · #{item.q.number}, page {item.q.page}
+                </span>
+                <button onClick={listen} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-muted hover:bg-surface-2 hover:text-ink">
+                  <Volume2 className="h-4 w-4" /> Listen
+                </button>
               </div>
-              {item.q.explanation}
             </div>
-          </div>
-        ) : (
-          <div className="mt-3 text-xs text-violet-200/40">The PDF gives no explanation for this question.</div>
+          </motion.div>
         )}
-      </div>
-    </motion.div>
+      </AnimatePresence>
+    </motion.li>
   );
 }
 
-export default function Results({
-  session,
-  onRetryWrong,
-  onRetrySame,
-  onHome,
-}: {
-  session: TestSession;
-  onRetryWrong: () => void;
-  onRetrySame: () => void;
-  onHome: () => void;
-}) {
-  const [filter, setFilter] = useState<Filter>("all");
-  const [limit, setLimit] = useState(25);
-
+export default function Results({ session, onRetryWrong, onRetrySame, onHome }: { session: TestSession; onRetryWrong: () => void; onRetrySame: () => void; onHome: () => void }) {
   const stats = useMemo(() => {
     let correct = 0,
       wrong = 0,
@@ -160,24 +162,38 @@ export default function Results({
     return { correct, wrong, skipped, total: session.items.length, bySection: [...bySection].sort((a, b) => a[1].c / a[1].t - b[1].c / b[1].t) };
   }, [session]);
 
+  const [filter, setFilter] = useState<Filter>(() => (stats.wrong ? "wrong" : stats.skipped ? "skipped" : "all"));
+  const [openSet, setOpenSet] = useState<Set<number>>(new Set());
+  const [limit, setLimit] = useState(30);
+
   const pct = stats.total ? Math.round((stats.correct / stats.total) * 100) : 0;
-  const g = grade(pct);
+  const v = verdict(pct);
 
   useEffect(() => {
     const t = setTimeout(() => {
-      if (pct >= 50) {
-        sfx.fanfare();
-        const end = Date.now() + (pct >= 90 ? 2200 : 1000);
-        const colors = ["#22e3ff", "#8b5cf6", "#f472b6", "#a3ff5c", "#fbbf24"];
-        (function frame() {
-          void confetti({ particleCount: 5, angle: 60, spread: 60, origin: { x: 0, y: 0.7 }, colors });
-          void confetti({ particleCount: 5, angle: 120, spread: 60, origin: { x: 1, y: 0.7 }, colors });
-          if (Date.now() < end) requestAnimationFrame(frame);
-        })();
-      }
-    }, 900);
+      if (pct < 50) return;
+      sfx.fanfare();
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const end = Date.now() + (pct >= 90 ? 1800 : 900);
+      const colors = ["#c6f24e", "#f4f4f5", "#4ade80"];
+      (function frame() {
+        void confetti({ particleCount: 4, angle: 60, spread: 55, origin: { x: 0, y: 0.75 }, colors, disableForReducedMotion: true });
+        void confetti({ particleCount: 4, angle: 120, spread: 55, origin: { x: 1, y: 0.75 }, colors, disableForReducedMotion: true });
+        if (Date.now() < end) requestAnimationFrame(frame);
+      })();
+    }, 700);
     return () => clearTimeout(t);
   }, [pct]);
+  useEffect(() => () => tts.stop(), []);
+
+  const counts: Record<Filter, number> = { all: stats.total, wrong: stats.wrong, skipped: stats.skipped, correct: stats.correct, flagged: session.flagged.filter(Boolean).length };
+  const FILTERS: { id: Filter; label: string; icon: typeof ListChecks; tone: string }[] = [
+    { id: "all", label: "All", icon: ListChecks, tone: "text-ink" },
+    { id: "wrong", label: "Wrong", icon: XCircle, tone: "text-bad" },
+    { id: "skipped", label: "Skipped", icon: MinusCircle, tone: "text-warn" },
+    { id: "correct", label: "Correct", icon: CheckCircle2, tone: "text-ok" },
+    { id: "flagged", label: "Flagged", icon: Flag, tone: "text-warn" },
+  ];
 
   const list = session.items
     .map((it, k) => ({ it, k, a: session.answers[k] }))
@@ -191,123 +207,161 @@ export default function Results({
     });
 
   const tiles = [
-    { label: "Correct", value: stats.correct, icon: CheckCircle2, cls: "text-emerald-300 bg-emerald-400/10" },
-    { label: "Wrong", value: stats.wrong, icon: XCircle, cls: "text-rose-300 bg-rose-500/10" },
-    { label: "Skipped", value: stats.skipped, icon: MinusCircle, cls: "text-amber-300 bg-amber-400/10" },
-    { label: "Time", value: formatDuration(session.elapsedMs), icon: Clock, cls: "text-cyan-300 bg-cyan-400/10" },
+    { label: "Correct", value: stats.correct, icon: CheckCircle2, tone: "text-ok" },
+    { label: "Wrong", value: stats.wrong, icon: XCircle, tone: "text-bad" },
+    { label: "Skipped", value: stats.skipped, icon: MinusCircle, tone: "text-warn" },
+    { label: "Time", value: formatDuration(session.elapsedMs), icon: Clock, tone: "text-info" },
   ];
+  const allOpen = list.slice(0, limit).every(({ k }) => openSet.has(k));
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
-      <div className="glass-strong relative overflow-hidden rounded-[2rem] p-6 sm:p-10">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-cyan-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-fuchsia-500/20 blur-3xl" />
-        <div className="relative flex flex-col items-center gap-8 md:flex-row">
+    <div className="mx-auto w-full max-w-4xl">
+      {/* summary */}
+      <section className="panel rounded-3xl p-5 sm:p-8" aria-labelledby="result-title">
+        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
           <ScoreRing pct={pct} />
-          <div className="flex-1 text-center md:text-left">
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="flex items-center justify-center gap-2 md:justify-start">
-              <Trophy className="h-7 w-7 text-amber-300" />
-              <h1 className={`bg-gradient-to-r ${g.color} bg-clip-text text-4xl font-black text-transparent`}>{g.title}</h1>
-            </motion.div>
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="mt-1 text-violet-100/75">
-              You got <b className="text-white">{stats.correct}</b> of <b className="text-white">{stats.total}</b> right. {g.sub}
+          <div className="w-full flex-1 text-center sm:text-left">
+            <motion.h1 id="result-title" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              {v.title}
+              <span className="serif italic text-accent">.</span>
+            </motion.h1>
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.45 }} className="mt-1 text-muted">
+              {stats.correct} of {stats.total} right. {v.sub}
             </motion.p>
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {tiles.map((t, k) => (
                 <motion.div
                   key={t.label}
-                  initial={{ opacity: 0, y: 30, rotateX: -40 }}
+                  initial={{ opacity: 0, y: 16, rotateX: -30 }}
                   animate={{ opacity: 1, y: 0, rotateX: 0 }}
-                  transition={{ delay: 0.7 + k * 0.1, type: "spring", stiffness: 150, damping: 16 }}
+                  transition={{ delay: 0.5 + k * 0.07, type: "spring", stiffness: 200, damping: 20 }}
                   style={{ transformPerspective: 600 }}
-                  className={`rounded-2xl p-3 ${t.cls}`}
+                  className="rounded-xl bg-surface-2 p-3 text-left"
                 >
-                  <t.icon className="h-4 w-4" />
-                  <div className="mt-1 text-2xl font-black tabular-nums text-white">{t.value}</div>
-                  <div className="text-xs opacity-80">{t.label}</div>
+                  <t.icon className={`h-4 w-4 ${t.tone}`} aria-hidden />
+                  <div className="mt-1.5 text-xl font-semibold tabular-nums">{t.value}</div>
+                  <div className="text-xs text-faint">{t.label}</div>
                 </motion.div>
               ))}
             </div>
           </div>
         </div>
 
-        {stats.bySection.length > 1 && (
-          <div className="relative mt-8">
-            <div className="mb-3 text-sm font-bold uppercase tracking-widest text-violet-200/60">By topic (weakest first)</div>
-            <div className="grid gap-x-8 gap-y-2.5 md:grid-cols-2">
-              {stats.bySection.map(([name, s], k) => {
-                const p = Math.round((s.c / s.t) * 100);
-                return (
-                  <div key={name}>
-                    <div className="flex justify-between text-xs text-violet-100/80">
-                      <span className="truncate pr-2">{name}</span>
-                      <span className="tabular-nums">
-                        {s.c}/{s.t}
-                      </span>
-                    </div>
-                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${p}%` }}
-                        transition={{ delay: 1 + k * 0.05, duration: 0.8, ease: "easeOut" }}
-                        className={`h-full rounded-full ${p >= 75 ? "bg-emerald-400" : p >= 50 ? "bg-amber-400" : "bg-rose-500"}`}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="relative mt-8 flex flex-wrap justify-center gap-3 md:justify-start">
+        <div className="mt-6 flex flex-col gap-2 border-t border-line pt-6 sm:flex-row">
           {stats.wrong + stats.skipped > 0 && (
-            <button onClick={onRetryWrong} className="btn-3d inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-rose-500 to-fuchsia-500 px-5 py-3 font-black text-white">
-              <RotateCcw className="h-4 w-4" /> Retry the {stats.wrong + stats.skipped} I missed
+            <button onClick={onRetryWrong} className="btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold">
+              <RotateCcw className="h-4 w-4" /> Retry the {stats.wrong + stats.skipped} missed
             </button>
           )}
-          <button onClick={onRetrySame} className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-5 py-3 font-bold text-white hover:bg-white/15">
-            <Repeat className="h-4 w-4" /> Retake same test
+          <button onClick={onRetrySame} className="btn-ghost inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium">
+            <Repeat className="h-4 w-4" /> Retake this test
           </button>
-          <button onClick={onHome} className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-5 py-3 font-bold text-white hover:bg-white/15">
+          <button onClick={onHome} className="btn-ghost inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium">
             <Home className="h-4 w-4" /> New test
           </button>
         </div>
-      </div>
+      </section>
+
+      {/* topics */}
+      {stats.bySection.length > 1 && (
+        <section className="panel mt-4 rounded-3xl p-5 sm:p-8" aria-labelledby="topics-title">
+          <h2 id="topics-title" className="text-lg font-semibold">
+            By topic <span className="text-sm font-normal text-faint">weakest first</span>
+          </h2>
+          <ul className="mt-4 grid gap-x-8 gap-y-3 md:grid-cols-2">
+            {stats.bySection.map(([name, s], k) => {
+              const p = Math.round((s.c / s.t) * 100);
+              return (
+                <li key={name} className="min-w-0">
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate text-muted">{name}</span>
+                    <span className="shrink-0 tabular-nums">
+                      {s.c}/{s.t}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-label={name}>
+                    <motion.div
+                      initial={{ width: 0 }}
+                      whileInView={{ width: `${Math.max(p, 2)}%` }}
+                      viewport={{ once: true }}
+                      transition={{ delay: 0.1 + k * 0.04, duration: 0.7, ease: "easeOut" }}
+                      className={`h-full rounded-full ${p >= 75 ? "bg-ok" : p >= 50 ? "bg-accent" : p > 0 ? "bg-warn" : "bg-bad"}`}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* review */}
-      <div className="mt-10">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 className="mr-2 text-2xl font-black text-white">Review answers</h2>
-          {(
-            [
-              ["all", `All ${stats.total}`],
-              ["wrong", `Wrong ${stats.wrong}`],
-              ["skipped", `Skipped ${stats.skipped}`],
-              ["correct", `Correct ${stats.correct}`],
-              ["flagged", `Flagged ${session.flagged.filter(Boolean).length}`],
-            ] as [Filter, string][]
-          ).map(([f, label]) => (
-            <button key={f} onClick={() => { setFilter(f); setLimit(25); }} className="relative rounded-xl px-3 py-1.5 text-sm font-bold text-white">
-              {filter === f && <motion.div layoutId="filter-pill" className="absolute inset-0 rounded-xl bg-violet-500/40 ring-1 ring-violet-300/50" />}
-              <span className="relative">{label}</span>
-            </button>
-          ))}
+      <section className="mt-10" aria-labelledby="review-title">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id="review-title" className="text-2xl font-semibold tracking-tight">
+            Review <span className="serif italic">answers</span>
+          </h2>
+          <button
+            onClick={() => setOpenSet(allOpen ? new Set() : new Set(list.slice(0, limit).map((x) => x.k)))}
+            className="min-h-9 rounded-lg px-3 text-sm text-muted hover:bg-surface-2 hover:text-ink"
+          >
+            {allOpen ? "Collapse all" : "Expand all"}
+          </button>
         </div>
-        <div className="space-y-4">
-          <AnimatePresence mode="popLayout">
+
+        <div className="nice-scroll -mx-4 mt-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <div role="tablist" aria-label="Filter answers" className="inline-flex min-w-full gap-1 rounded-xl border border-line bg-surface p-1 sm:min-w-0">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id}
+                role="tab"
+                aria-selected={filter === f.id}
+                disabled={counts[f.id] === 0 && f.id !== "all"}
+                onClick={() => {
+                  setFilter(f.id);
+                  setLimit(30);
+                  setOpenSet(new Set());
+                }}
+                className="relative flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium disabled:opacity-35 sm:flex-none"
+              >
+                {filter === f.id && <motion.span layoutId="filter-pill" className="absolute inset-0 rounded-lg bg-surface-3" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                <f.icon className={`relative h-4 w-4 ${filter === f.id ? f.tone : "text-faint"}`} aria-hidden />
+                <span className={`relative ${filter === f.id ? "text-ink" : "text-muted"}`}>{f.label}</span>
+                <span className={`relative rounded-md px-1.5 text-xs tabular-nums ${filter === f.id ? "bg-bg text-ink" : "text-faint"}`}>{counts[f.id]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <ul className="mt-4 space-y-2">
+          <AnimatePresence mode="popLayout" initial={false}>
             {list.slice(0, limit).map(({ it, k, a }) => (
-              <ReviewCard key={k} item={it} chosen={a} index={k} flagged={session.flagged[k]} />
+              <ReviewRow
+                key={k}
+                item={it}
+                chosen={a}
+                index={k}
+                flagged={session.flagged[k]}
+                open={openSet.has(k)}
+                onToggle={() =>
+                  setOpenSet((s) => {
+                    const n = new Set(s);
+                    if (n.has(k)) n.delete(k);
+                    else n.add(k);
+                    return n;
+                  })
+                }
+              />
             ))}
           </AnimatePresence>
-          {list.length === 0 && <div className="glass rounded-2xl p-6 text-center text-violet-200/60">Nothing here.</div>}
-          {list.length > limit && (
-            <button onClick={() => setLimit((l) => l + 25)} className="w-full rounded-2xl bg-white/5 py-3 font-bold text-violet-100 hover:bg-white/10">
-              Show more ({list.length - limit} left)
-            </button>
-          )}
-        </div>
-      </div>
+        </ul>
+        {list.length === 0 && <div className="panel rounded-xl p-6 text-center text-sm text-muted">Nothing in this list.</div>}
+        {list.length > limit && (
+          <button onClick={() => setLimit((l) => l + 30)} className="btn-ghost mt-3 min-h-11 w-full rounded-xl text-sm font-medium">
+            Show {Math.min(30, list.length - limit)} more ({list.length - limit} left)
+          </button>
+        )}
+      </section>
     </div>
   );
 }

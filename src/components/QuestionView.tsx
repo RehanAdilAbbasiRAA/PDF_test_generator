@@ -14,7 +14,7 @@ export function RichStem({ text }: { text: string }) {
         if (i % 2 === 1) {
           const label = p.match(/\((i|ii|iii|iv|v)\)/)?.[1];
           return (
-            <span key={i} className="blank-mark text-center text-xs font-bold text-cyan-300">
+            <span key={i} className="blank-mark text-center font-mono text-xs font-semibold text-accent" aria-label={label ? `blank ${label}` : "blank"}>
               {label ? `(${label})` : " "}
             </span>
           );
@@ -25,19 +25,22 @@ export function RichStem({ text }: { text: string }) {
   );
 }
 
-export function PassagePanel({ title, text, defaultOpen = true }: { title?: string; text: string; defaultOpen?: boolean }) {
+export function PassagePanel({ title, text, defaultOpen = true, action }: { title?: string; text: string; defaultOpen?: boolean; action?: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="mb-5 overflow-hidden rounded-2xl border border-cyan-300/20 bg-cyan-300/[0.06]">
-      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-cyan-100">
-        <BookOpenText className="h-4 w-4" />
-        <span className="flex-1">Reading passage{title ? `: ${title}` : ""}</span>
-        <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
-      </button>
+    <div className="mb-5 overflow-hidden rounded-xl border border-line bg-bg/60">
+      <div className="flex items-center">
+        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-11 flex-1 items-center gap-2 px-4 text-left text-sm font-medium">
+          <BookOpenText className="h-4 w-4 text-muted" />
+          <span className="flex-1">Reading passage{title ? `: ${title}` : ""}</span>
+          <ChevronDown className={`h-4 w-4 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+        </button>
+        {action}
+      </div>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
-            <div className="nice-scroll max-h-64 overflow-y-auto px-4 pb-4 text-[15px] leading-relaxed text-violet-50/90">{text}</div>
+          <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
+            <div className="nice-scroll max-h-64 overflow-y-auto border-t border-line px-4 py-3 text-[15px] leading-relaxed text-muted">{text}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -58,50 +61,51 @@ export function OptionButton({
   letter: string;
   text: string;
   state: OptionState;
-  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onClick?: () => void;
   disabled?: boolean;
   multi?: boolean;
 }) {
-  const styles: Record<OptionState, string> = {
-    idle: "border-white/10 bg-white/[0.04] hover:border-violet-300/50 hover:bg-violet-400/10",
-    selected: "border-cyan-300 bg-cyan-400/25 shadow-[0_0_0_1px_rgba(34,227,255,0.5),0_12px_35px_-12px_rgba(34,227,255,0.7)]",
-    correct: "border-emerald-300/80 bg-emerald-400/15 shadow-[0_0_0_1px_rgba(52,211,153,0.6),0_12px_35px_-12px_rgba(52,211,153,0.8)]",
-    wrong: "border-rose-400/80 bg-rose-500/15 shadow-[0_0_0_1px_rgba(244,63,94,0.5)]",
-    missed: "border-emerald-300/60 border-dashed bg-emerald-400/[0.07]",
-    dim: "border-white/5 bg-white/[0.02] opacity-50",
+  const box: Record<OptionState, string> = {
+    idle: "border-line bg-surface-2 hover:border-line-strong hover:bg-surface-3",
+    selected: "border-accent bg-accent-soft",
+    correct: "border-ok/70 bg-ok-soft",
+    wrong: "border-bad/70 bg-bad-soft",
+    missed: "border-ok/50 border-dashed bg-transparent",
+    dim: "border-line bg-transparent opacity-55",
   };
   const badge: Record<OptionState, string> = {
-    idle: "bg-white/10 text-violet-100",
-    selected: "bg-cyan-400 text-ink-950",
-    correct: "bg-emerald-400 text-ink-950",
-    wrong: "bg-rose-500 text-white",
-    missed: "bg-emerald-400/30 text-emerald-100",
-    dim: "bg-white/5 text-violet-200/50",
+    idle: "bg-surface-3 text-muted",
+    selected: "bg-accent text-accent-ink",
+    correct: "bg-ok text-bg",
+    wrong: "bg-bad text-bg",
+    missed: "bg-ok-soft text-ok",
+    dim: "bg-surface-2 text-faint",
   };
   let icon: ReactNode = letter;
   if (state === "correct") icon = <Check className="h-4 w-4" strokeWidth={3} />;
   if (state === "wrong") icon = <X className="h-4 w-4" strokeWidth={3} />;
+  const srState = state === "correct" ? ", correct, your answer" : state === "wrong" ? ", your answer, wrong" : state === "missed" ? ", correct answer" : state === "selected" ? ", selected" : "";
 
   return (
     <motion.button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      whileHover={disabled ? undefined : { y: -3, rotateX: 6, scale: 1.01 }}
-      whileTap={disabled ? undefined : { scale: 0.97, y: 1 }}
-      animate={state === "wrong" ? { x: [0, -10, 10, -6, 6, 0] } : state === "correct" ? { scale: [1, 1.04, 1] } : { x: 0, scale: 1 }}
-      transition={{ duration: 0.45 }}
-      style={{ transformPerspective: 700 }}
-      className={`group relative flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left text-[15px] text-white transition-colors ${styles[state]} ${disabled ? "cursor-default" : "cursor-pointer"}`}
+      aria-pressed={state === "selected" || undefined}
+      aria-label={`${letter}: ${text}${srState}`}
+      whileTap={disabled ? undefined : { scale: 0.985 }}
+      animate={state === "wrong" ? { x: [0, -6, 6, -3, 3, 0] } : state === "correct" ? { scale: [1, 1.02, 1] } : { x: 0, scale: 1 }}
+      transition={{ duration: 0.4 }}
+      className={`flex min-h-[52px] w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-[15px] leading-snug transition-colors duration-150 ${box[state]} ${disabled ? "cursor-default" : ""}`}
     >
-      <span className={`flex h-8 w-8 shrink-0 items-center justify-center ${multi ? "rounded-lg" : "rounded-full"} text-sm font-black transition ${badge[state]}`}>{icon}</span>
-      <span className="flex-1 leading-snug">{text}</span>
-      {state === "missed" && <span className="text-xs font-semibold text-emerald-200">correct answer</span>}
+      <span className={`flex h-7 w-7 shrink-0 items-center justify-center ${multi ? "rounded-md" : "rounded-full"} text-[13px] font-semibold transition-colors ${badge[state]}`}>{icon}</span>
+      <span className="flex-1">{text}</span>
+      {state === "missed" && <span className="shrink-0 text-xs font-medium text-ok">Correct answer</span>}
+      {state === "wrong" && <span className="shrink-0 text-xs font-medium text-bad">Your answer</span>}
     </motion.button>
   );
 }
 
-/** Shows the options of a question for answering or reviewing. */
 export function OptionsBlock({
   item,
   chosen,
@@ -112,23 +116,21 @@ export function OptionsBlock({
   item: TestItem;
   chosen: number[][] | null;
   reveal: boolean;
-  onChoose?: (g: number, orig: number, e: React.MouseEvent<HTMLButtonElement>) => void;
+  onChoose?: (g: number, orig: number) => void;
   activeGroup?: number;
 }) {
   const q = item.q;
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {q.groups.map((group, g) => (
         <div
           key={g}
-          className={
-            q.groups.length > 1
-              ? `rounded-2xl border p-3 transition-colors ${activeGroup === g && !reveal ? "border-cyan-300/40 bg-cyan-300/[0.04]" : "border-transparent"}`
-              : ""
-          }
+          role="group"
+          aria-label={group.label ?? "Options"}
+          className={q.groups.length > 1 ? `rounded-xl border p-3 transition-colors ${activeGroup === g && !reveal ? "border-line-strong bg-surface/60" : "border-transparent"}` : ""}
         >
-          {group.label && <div className="mb-2 text-xs font-bold uppercase tracking-widest text-cyan-200/80">{group.label}</div>}
-          <div className={`grid gap-2.5 ${group.options.length > 4 ? "sm:grid-cols-2" : ""}`}>
+          {group.label && <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{group.label}</div>}
+          <div className={`grid gap-2 ${group.options.length > 4 ? "sm:grid-cols-2" : ""}`}>
             {item.order[g].map((orig, display) => {
               const opt = group.options[orig];
               const isSel = chosen?.[g]?.includes(orig) ?? false;
@@ -148,7 +150,7 @@ export function OptionsBlock({
                   state={state}
                   multi={q.kind === "multi"}
                   disabled={reveal || !onChoose}
-                  onClick={(e) => onChoose?.(g, orig, e)}
+                  onClick={() => onChoose?.(g, orig)}
                 />
               );
             })}

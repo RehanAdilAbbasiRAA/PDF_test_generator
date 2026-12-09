@@ -85,6 +85,19 @@ export function pushHistory(a: AttemptSummary) {
 
 export interface Prefs {
   sound: boolean;
+  engine: "system" | "kokoro";
+  voice?: string;
+  kokoroVoice: string;
+  rate: number;
+  autoRead: boolean;
 }
-export const loadPrefs = () => readJson<Prefs>(PREFS_KEY, { sound: true });
+const DEFAULT_PREFS: Prefs = { sound: true, engine: "system", kokoroVoice: "af_heart", rate: 1, autoRead: false };
+export const loadPrefs = (): Prefs => ({ ...DEFAULT_PREFS, ...readJson<Partial<Prefs>>(PREFS_KEY, {}) });
 export const savePrefs = (p: Prefs) => writeJson(PREFS_KEY, p);
+
+/* Listen-mode position per selection */
+const LISTEN_KEY = "ptg:listen";
+export const loadListenPos = (key: string) => readJson<Record<string, number>>(LISTEN_KEY, {})[key] ?? 0;
+export function saveListenPos(key: string, i: number) {
+  writeJson(LISTEN_KEY, { ...readJson<Record<string, number>>(LISTEN_KEY, {}), [key]: i });
+}

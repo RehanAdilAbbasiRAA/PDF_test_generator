@@ -1,21 +1,23 @@
 "use client";
 
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { AlertTriangle, PlayCircle, Volume2, VolumeX, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Clock, FileSearch, Headphones, PenLine, PlayCircle, Upload, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Bank } from "@/lib/types";
-import { buildTest, shuffle, type AttemptSummary, type PoolItem, type TestItem, type TestSession } from "@/lib/quiz";
-import { addSeen, clearSeenFor, deleteBank, getSeen, loadBanks, loadHistory, loadPrefs, loadSession, pushHistory, saveBank, savePrefs, saveSession } from "@/lib/storage";
-import { setSoundEnabled, sfx } from "@/lib/sound";
-import { isCorrect } from "@/lib/quiz";
-import Background from "./Background";
+import { buildTest, formatDuration, isAnswered, isCorrect, shuffle, type AttemptSummary, type PoolItem, type TestItem, type TestSession } from "@/lib/quiz";
+import { addSeen, clearSeenFor, deleteBank, getSeen, loadBanks, loadHistory, loadSession, pushHistory, saveBank, saveSession } from "@/lib/storage";
+import { sfx } from "@/lib/sound";
+import { tts } from "@/lib/tts";
 import BrowseModal from "./BrowseModal";
 import Library, { type TestConfig } from "./Library";
+import ListenMode from "./ListenMode";
+import Navbar, { LogoMark, type NavTarget } from "./Navbar";
+import { PrefsProvider } from "./prefs";
 import QuizRunner from "./QuizRunner";
 import Results from "./Results";
 import UploadStage from "./UploadStage";
 
-type View = "home" | "quiz" | "results";
+type View = "home" | "quiz" | "results" | "listen";
 interface Toast {
   id: number;
   text: string;
@@ -38,60 +40,102 @@ function newSession(items: TestItem[], mode: TestSession["mode"], title: string,
   };
 }
 
-function Logo() {
+const STEPS = [
+  { icon: Upload, title: "Drop in your PDFs", text: "Any MCQ book or AI-generated question set. Several at once is fine." },
+  { icon: FileSearch, title: "Answers found for you", text: "Covers and guides are skipped. Options, answers, keys and explanations are picked up." },
+  { icon: PenLine, title: "Test yourself", text: "Mixed questions from every topic, marked at the end with the reason for each miss." },
+  { icon: Headphones, title: "Or just listen", text: "Questions and their correct answers read aloud by a natural AI voice." },
+];
+
+function HowItWorks() {
   return (
-    <div className="flex items-center gap-3">
-      <div className="perspective">
-        <motion.div
-          className="preserve-3d relative h-9 w-9"
-          animate={{ rotateY: 360, rotateX: [15, -15, 15] }}
-          transition={{ rotateY: { duration: 10, repeat: Infinity, ease: "linear" }, rotateX: { duration: 6, repeat: Infinity, ease: "easeInOut" } }}
-        >
-          {[
-            "translateZ(18px)",
-            "rotateY(180deg) translateZ(18px)",
-            "rotateY(90deg) translateZ(18px)",
-            "rotateY(-90deg) translateZ(18px)",
-            "rotateX(90deg) translateZ(18px)",
-            "rotateX(-90deg) translateZ(18px)",
-          ].map((t, i) => (
-            <div
-              key={i}
-              className="absolute inset-0 flex items-center justify-center rounded-md border border-white/30 text-[13px] font-black text-white"
-              style={{ transform: t, background: ["#22e3ffcc", "#8b5cf6cc", "#f472b6cc", "#a3ff5ccc", "#7c3aedcc", "#06b6d4cc"][i] }}
-            >
-              {["A", "B", "C", "D", "✓", "?"][i]}
+    <section aria-labelledby="how-title" className="py-16 sm:py-20">
+      <h2 id="how-title" className="sr-only">
+        How it works
+      </h2>
+      <ol className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+        {STEPS.map((s, i) => (
+          <motion.li
+            key={s.title}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-60px" }}
+            transition={{ delay: i * 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className="bg-bg p-6"
+          >
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-xs text-faint">0{i + 1}</span>
+              <s.icon className="h-5 w-5 text-accent" aria-hidden />
             </div>
-          ))}
-        </motion.div>
-      </div>
-      <div className="leading-tight">
-        <div className="text-base font-black tracking-tight text-white">PDF Test Generator</div>
-        <div className="text-[11px] text-violet-200/60">MCQ PDFs → real tests</div>
-      </div>
-    </div>
+            <h3 className="mt-4 font-semibold">{s.title}</h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted">{s.text}</p>
+          </motion.li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
-export default function App() {
+function HistorySection({ history }: { history: AttemptSummary[] }) {
+  return (
+    <section id="history" className="scroll-mt-20 pt-20" aria-labelledby="history-title">
+      <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.5 }}>
+        <p className="text-sm font-medium text-accent">Progress</p>
+        <h2 id="history-title" className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
+          Recent <span className="serif italic">attempts</span>
+        </h2>
+      </motion.div>
+      {history.length === 0 ? (
+        <p className="panel mt-6 rounded-2xl p-6 text-sm text-muted">Finished tests show up here with their score and time.</p>
+      ) : (
+        <ul className="panel mt-6 divide-y divide-line overflow-hidden rounded-2xl">
+          {history.slice(0, 10).map((h, i) => {
+            const pct = h.total ? Math.round((h.correct / h.total) * 100) : 0;
+            const tone = pct >= 75 ? "text-ok bg-ok-soft" : pct >= 50 ? "text-accent bg-accent-soft" : "text-bad bg-bad-soft";
+            return (
+              <motion.li key={h.id} initial={{ opacity: 0, x: -10 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.04 }} className="flex items-center gap-4 px-4 py-3.5 sm:px-5">
+                <span className={`flex h-11 w-14 shrink-0 items-center justify-center rounded-lg text-sm font-semibold tabular-nums ${tone}`}>{pct}%</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{h.title}</span>
+                  <span className="block text-xs text-faint">{new Date(h.date).toLocaleString()}</span>
+                </span>
+                <span className="hidden shrink-0 text-right text-xs text-muted sm:block">
+                  {h.correct}/{h.total} correct
+                  <span className="mt-0.5 flex items-center justify-end gap-1 text-faint">
+                    <Clock className="h-3 w-3" /> {formatDuration(h.durationMs)}
+                  </span>
+                </span>
+              </motion.li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function AppInner() {
   const [mounted, setMounted] = useState(false);
   const [banks, setBanks] = useState<Bank[]>([]);
   const [view, setView] = useState<View>("home");
   const [session, setSession] = useState<TestSession | null>(null);
   const [saved, setSaved] = useState<TestSession | null>(null);
   const [browse, setBrowse] = useState<Bank | null>(null);
+  const [listenBank, setListenBank] = useState<string | undefined>();
   const [history, setHistory] = useState<AttemptSummary[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [sound, setSound] = useState(true);
+  const [spy, setSpy] = useState<NavTarget>("upload");
+  const pendingScroll = useRef<string | null>(null);
+  const sessionRef = useRef<TestSession | null>(null);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
 
   useEffect(() => {
     void loadBanks().then((b) => {
       setBanks(b);
       setSaved(loadSession());
       setHistory(loadHistory());
-      const p = loadPrefs();
-      setSound(p.sound);
-      setSoundEnabled(p.sound);
       setMounted(true);
     });
   }, []);
@@ -102,17 +146,86 @@ export default function App() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "error" ? 7000 : 4000);
   }, []);
 
+  /* ---------- navigation with browser back support ---------- */
+  const goView = useCallback((v: View) => {
+    setView((cur) => {
+      if (cur !== v && v !== "home" && typeof window !== "undefined") window.history.pushState({ v }, "");
+      return v;
+    });
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const leaveQuiz = useCallback(() => {
+    const s = sessionRef.current;
+    if (s && !s.finishedAt) {
+      saveSession(s);
+      setSaved(s);
+    }
+    tts.stop();
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      setView((cur) => {
+        if (cur === "quiz") leaveQuiz();
+        return "home";
+      });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [leaveQuiz]);
+
+  useEffect(() => {
+    if (view === "home" && pendingScroll.current) {
+      const id = pendingScroll.current;
+      pendingScroll.current = null;
+      setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }), 60);
+    }
+  }, [view]);
+
+  // scroll spy for nav highlight
+  useEffect(() => {
+    if (view !== "home" || !mounted) return;
+    const ids: NavTarget[] = ["upload", "test", "history"];
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (vis) setSpy(vis.target.id as NavTarget);
+      },
+      { rootMargin: "-30% 0px -55% 0px", threshold: [0, 0.2, 0.5] },
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) obs.observe(el);
+    });
+    return () => obs.disconnect();
+  }, [view, mounted, banks.length]);
+
+  const navigate = (t: NavTarget) => {
+    if (t === "listen") {
+      if (view === "quiz") leaveQuiz();
+      setListenBank(undefined);
+      goView("listen");
+      return;
+    }
+    if (view === "quiz") leaveQuiz();
+    if (view !== "home") {
+      pendingScroll.current = t;
+      setView("home");
+    } else document.getElementById(t)?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  /* ---------- banks ---------- */
   const addBank = useCallback(
     (b: Bank) => {
       setBanks((list) => [...list, b]);
-      void saveBank(b).catch(() => toast("Could not save this PDF in the browser (storage is full?). It will stay until you reload.", "error"));
-      toast(`${b.name}: found ${b.stats.detected} MCQs in ${b.sections.length} topics${b.stats.withoutAnswer ? `, ${b.stats.withoutAnswer} without an answer` : ""}.`);
+      void saveBank(b).catch(() => toast("Could not save this PDF in the browser (storage full?). It stays until you reload.", "error"));
+      toast(`${b.name}: ${b.stats.detected} questions in ${b.sections.length} topics${b.stats.withoutAnswer ? `, ${b.stats.withoutAnswer} without an answer` : ""}.`);
     },
     [toast],
   );
 
-  const scrollTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
-
+  /* ---------- tests ---------- */
   const start = (cfg: TestConfig) => {
     const pool: PoolItem[] = [];
     const used: string[] = [];
@@ -125,14 +238,13 @@ export default function App() {
     }
     const items = buildTest(pool, { count: cfg.count, shuffleOptions: cfg.shuffleOptions, preferUnseen: cfg.preferUnseen, seen: getSeen() });
     if (!items.length) return toast("No questions match your selection.", "error");
-    const title = `${items.length} mixed questions · ${used.length > 2 ? `${used.length} PDFs` : used.join(" + ")}`;
+    const title = `${items.length} questions · ${used.length > 2 ? `${used.length} PDFs` : used.join(" + ")}`;
     const s = newSession(items, cfg.mode, title, cfg.timeLimitMin ? cfg.timeLimitMin * 60 : undefined);
     sfx.click();
     setSession(s);
     saveSession(s);
     setSaved(null);
-    setView("quiz");
-    scrollTop();
+    goView("quiz");
   };
 
   const change = (s: TestSession) => {
@@ -148,8 +260,7 @@ export default function App() {
     const correct = s.items.filter((it, k) => isCorrect(it.q, s.answers[k])).length;
     pushHistory({ id: s.id, title: s.title, date: Date.now(), total: s.items.length, correct, durationMs: s.elapsedMs });
     setHistory(loadHistory());
-    setView("results");
-    scrollTop();
+    goView("results");
   };
 
   const exit = (s: TestSession) => {
@@ -157,7 +268,7 @@ export default function App() {
     setSaved(s);
     setSession(null);
     setView("home");
-    scrollTop();
+    window.scrollTo({ top: 0 });
   };
 
   const restartWith = (items: TestItem[], label: string) => {
@@ -165,58 +276,40 @@ export default function App() {
     const s = newSession(shuffle(items), session.mode, `${label} · ${items.length} questions`, session.timeLimitSec);
     setSession(s);
     saveSession(s);
-    setView("quiz");
-    scrollTop();
+    goView("quiz");
   };
+
+  const activeNav: NavTarget | null = view === "listen" ? "listen" : view === "home" ? spy : null;
 
   return (
     <MotionConfig reducedMotion="user">
-      <Background />
-      <div className="mx-auto min-h-screen w-full max-w-7xl px-4 pb-24 pt-5 sm:px-6">
-        <header className="mb-8 flex items-center justify-between">
-          <button onClick={() => view !== "quiz" && setView("home")} className="text-left">
-            <Logo />
-          </button>
-          <button
-            onClick={() => {
-              const v = !sound;
-              setSound(v);
-              setSoundEnabled(v);
-              savePrefs({ sound: v });
-              if (v) sfx.select();
-            }}
-            className="glass rounded-xl p-2.5 text-violet-100 hover:text-white"
-            title={sound ? "Sound on" : "Sound off"}
-          >
-            {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-          </button>
-        </header>
+      <a href="#main" className="sr-only z-[80] rounded-lg bg-accent px-3 py-2 text-accent-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
+        Skip to content
+      </a>
+      <div aria-hidden className="paper-dots pointer-events-none fixed inset-x-0 top-0 -z-10 h-[90vh]" />
+      <Navbar active={activeNav} onNavigate={navigate} inTest={view === "quiz"} />
 
+      <main id="main" className="mx-auto min-h-[70vh] w-full max-w-7xl px-4 pb-24 pt-4 sm:px-6">
         <AnimatePresence mode="wait">
           {view === "home" && (
-            <motion.main key="home" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20, scale: 0.98 }} transition={{ duration: 0.35 }}>
+            <motion.div key="home" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
               <AnimatePresence>
                 {saved && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -10, height: 0 }}
-                    animate={{ opacity: 1, y: 0, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="mb-6 overflow-hidden"
-                  >
-                    <div className="glass flex flex-wrap items-center gap-3 rounded-2xl border-cyan-300/30 p-4">
-                      <PlayCircle className="h-6 w-6 text-cyan-300" />
+                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                    <div className="panel mt-2 flex flex-wrap items-center gap-3 rounded-2xl p-3 sm:p-4" role="region" aria-label="Unfinished test">
+                      <PlayCircle className="h-6 w-6 shrink-0 text-accent" aria-hidden />
                       <div className="min-w-0 flex-1">
-                        <div className="font-bold text-white">Unfinished test</div>
-                        <div className="truncate text-sm text-violet-200/70">
-                          {saved.title}: {saved.answers.filter(Boolean).length}/{saved.items.length} answered
+                        <div className="text-sm font-medium">Unfinished test</div>
+                        <div className="truncate text-xs text-faint">
+                          {saved.title} · {saved.answers.filter((a, k) => isAnswered(saved.items[k], a)).length}/{saved.items.length} answered
                         </div>
                       </div>
                       <button
                         onClick={() => {
                           setSession(saved);
-                          setView("quiz");
+                          goView("quiz");
                         }}
-                        className="btn-3d rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 px-4 py-2 text-sm font-black text-white"
+                        className="btn-primary min-h-10 rounded-xl px-4 text-sm font-semibold"
                       >
                         Resume
                       </button>
@@ -225,7 +318,7 @@ export default function App() {
                           saveSession(null);
                           setSaved(null);
                         }}
-                        className="rounded-xl bg-white/5 px-3 py-2 text-sm text-violet-100 hover:bg-white/10"
+                        className="btn-ghost min-h-10 rounded-xl px-3 text-sm"
                       >
                         Discard
                       </button>
@@ -234,74 +327,81 @@ export default function App() {
                 )}
               </AnimatePresence>
               <UploadStage banks={banks} onBank={addBank} onError={(m) => toast(m, "error")} />
+              <HowItWorks />
               {mounted && (
                 <Library
                   banks={banks}
-                  history={history}
                   onBrowse={setBrowse}
+                  onListen={(b) => {
+                    setListenBank(b.id);
+                    goView("listen");
+                  }}
                   onStart={start}
                   onResetSeen={(b) => {
                     clearSeenFor(b.id);
-                    toast(`All questions in "${b.name}" will count as new again.`);
+                    toast(`Every question in "${b.name}" counts as new again.`);
                   }}
                   onDelete={(b) => {
-                    if (!confirm(`Remove "${b.name}" from the basket?`)) return;
+                    if (!confirm(`Remove "${b.name}"? You can add the PDF again later.`)) return;
                     setBanks((l) => l.filter((x) => x.id !== b.id));
                     void deleteBank(b.id);
                   }}
                 />
               )}
-            </motion.main>
+              {mounted && <HistorySection history={history} />}
+            </motion.div>
           )}
 
           {view === "quiz" && session && (
-            <motion.main key={`quiz-${session.id}`} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.35 }}>
+            <motion.div key={`quiz-${session.id}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
               <QuizRunner session={session} onChange={change} onFinish={finish} onExit={exit} />
-            </motion.main>
+            </motion.div>
           )}
 
           {view === "results" && session && (
-            <motion.main key="results" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
+            <motion.div key="results" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
               <Results
                 session={session}
-                onRetryWrong={() =>
-                  restartWith(
-                    session.items.filter((it, k) => !isCorrect(it.q, session.answers[k])),
-                    "Retry of missed questions",
-                  )
-                }
+                onRetryWrong={() => restartWith(session.items.filter((it, k) => !isCorrect(it.q, session.answers[k])), "Retry of missed questions")}
                 onRetrySame={() => restartWith(session.items, "Retake")}
-                onHome={() => {
-                  setView("home");
-                  scrollTop();
-                }}
+                onHome={() => navigate("test")}
               />
-            </motion.main>
+            </motion.div>
+          )}
+
+          {view === "listen" && (
+            <motion.div key="listen" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
+              <ListenMode banks={banks} initialBankId={listenBank} onBack={() => navigate("test")} />
+            </motion.div>
           )}
         </AnimatePresence>
+      </main>
 
-        <footer className="mt-20 text-center text-xs text-violet-200/40">
-          Everything runs in your browser. Your PDFs are never uploaded to a server.
-        </footer>
-      </div>
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-8 text-xs text-faint sm:flex-row sm:px-6">
+          <span className="flex items-center gap-2">
+            <LogoMark className="h-5 w-5" /> PDF Test Generator
+          </span>
+          <span>Everything runs in your browser. Your PDFs are never uploaded.</span>
+        </div>
+      </footer>
 
       <AnimatePresence>{browse && <BrowseModal key="browse" bank={browse} onClose={() => setBrowse(null)} />}</AnimatePresence>
 
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[70] flex w-[min(92vw,380px)] flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-4 left-4 right-4 z-[70] flex flex-col items-end gap-2 sm:left-auto sm:w-[380px]" aria-live="polite" role="status">
         <AnimatePresence>
           {toasts.map((t) => (
             <motion.div
               key={t.id}
               layout
-              initial={{ opacity: 0, x: 80, rotateY: -40 }}
-              animate={{ opacity: 1, x: 0, rotateY: 0 }}
-              exit={{ opacity: 0, x: 80 }}
-              style={{ transformPerspective: 800 }}
-              className={`glass-strong pointer-events-auto flex items-start gap-2 rounded-2xl p-3 text-sm ${t.kind === "error" ? "border-rose-400/40 text-rose-100" : "text-violet-50"}`}
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 40, transition: { duration: 0.15 } }}
+              className={`panel pointer-events-auto flex w-full items-start gap-2.5 rounded-xl p-3 text-sm ${t.kind === "error" ? "border-bad/40" : ""}`}
             >
-              {t.kind === "error" && <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />}
-              <div className="flex-1">{t.text}</div>
-              <button onClick={() => setToasts((l) => l.filter((x) => x.id !== t.id))} className="text-violet-200/60 hover:text-white">
+              {t.kind === "error" && <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-bad" aria-hidden />}
+              <div className="flex-1 text-muted">{t.text}</div>
+              <button onClick={() => setToasts((l) => l.filter((x) => x.id !== t.id))} className="flex h-6 w-6 items-center justify-center rounded text-faint hover:text-ink" aria-label="Dismiss">
                 <X className="h-4 w-4" />
               </button>
             </motion.div>
@@ -309,5 +409,13 @@ export default function App() {
         </AnimatePresence>
       </div>
     </MotionConfig>
+  );
+}
+
+export default function App() {
+  return (
+    <PrefsProvider>
+      <AppInner />
+    </PrefsProvider>
   );
 }
