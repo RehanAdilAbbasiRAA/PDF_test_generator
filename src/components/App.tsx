@@ -383,9 +383,10 @@ function AppInner() {
       </a>
       <div aria-hidden className="paper-dots pointer-events-none fixed inset-x-0 top-0 -z-10 h-[90vh]" />
       {view === "home" && <ScrollProgressBar />}
+      <div className="flex min-h-dvh flex-col">
       <Navbar active={activeNav} onNavigate={navigate} inTest={view === "quiz"} />
 
-      <main id="main" className="shell min-h-[70vh] overflow-x-clip pb-24 pt-4">
+      <main id="main" className="shell flex-1 overflow-x-clip pb-16 pt-4">
         <AnimatePresence mode="wait">
           {view === "home" && (
             <motion.div key="home" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
@@ -482,6 +483,7 @@ function AppInner() {
           <span>Everything runs in your browser. Your PDFs are never uploaded.</span>
         </div>
       </footer>
+      </div>
 
       <AnimatePresence>{browse && <BrowseModal key="browse" bank={browse} onClose={() => setBrowse(null)} />}</AnimatePresence>
 
