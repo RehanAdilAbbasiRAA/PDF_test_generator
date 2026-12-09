@@ -101,7 +101,7 @@ export default function Library({
               const secs = sectionsFor(b);
               return (
                 <Reveal as="article" key={b.id} from={bi % 2 ? "right" : "left"} delay={(bi % 2) * 0.08} amount={0.15} className="min-w-0">
-                  <div className={`panel h-full rounded-2xl p-4 transition-opacity duration-300 sm:p-5 ${on ? "" : "opacity-50"}`}>
+                  <div className={`panel card-hover h-full rounded-2xl p-4 sm:p-5 ${on ? "" : "opacity-50"}`} style={{ transition: "opacity .3s, transform .35s cubic-bezier(.22,1,.36,1), border-color .25s, box-shadow .35s" }}>
                   <div className="flex items-start gap-3">
                     <button
                       onClick={() =>
@@ -158,7 +158,7 @@ export default function Library({
                                 return { ...sel, [b.id]: [...cur] };
                               })
                             }
-                            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs transition-colors ${active ? "border-line-strong bg-surface-3 text-ink" : "border-line bg-transparent text-faint hover:text-muted"}`}
+                            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs transition-[color,background-color,border-color,transform] duration-200 hover:-translate-y-px active:scale-95 ${active ? "border-line-strong bg-surface-3 text-ink hover:border-accent/50" : "border-line bg-transparent text-faint hover:border-line-strong hover:text-muted"}`}
                           >
                             {active && <Check className="h-3 w-3 text-accent" strokeWidth={3} />}
                             {s.name}
@@ -170,18 +170,18 @@ export default function Library({
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-                    <button onClick={() => onBrowse(b)} className="btn-ghost inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm">
-                      <Eye className="h-4 w-4" /> Study
+                    <button onClick={() => onBrowse(b)} className="group btn-ghost inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm">
+                      <Eye className="ico-blink h-4 w-4" /> Study
                     </button>
-                    <button onClick={() => onListen(b)} className="btn-ghost inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm">
-                      <Headphones className="h-4 w-4" /> Listen
+                    <button onClick={() => onListen(b)} className="group btn-ghost inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm">
+                      <Headphones className="ico-wiggle h-4 w-4" /> Listen
                     </button>
                     <div className="flex-1" />
-                    <button onClick={() => onResetSeen(b)} aria-label={`Mark every question in ${b.name} as new again`} title="Mark all as new again" className="flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink">
-                      <RotateCcw className="h-4 w-4" />
+                    <button onClick={() => onResetSeen(b)} aria-label={`Mark every question in ${b.name} as new again`} title="Mark all as new again" className="group flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink">
+                      <RotateCcw className="ico-spin h-4 w-4" />
                     </button>
-                    <button onClick={() => onDelete(b)} aria-label={`Remove ${b.name}`} title="Remove" className="flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-bad-soft hover:text-bad">
-                      <Trash2 className="h-4 w-4" />
+                    <button onClick={() => onDelete(b)} aria-label={`Remove ${b.name}`} title="Remove" className="group flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-bad-soft hover:text-bad">
+                      <Trash2 className="ico-wiggle h-4 w-4" />
                     </button>
                   </div>
                   </div>
@@ -214,7 +214,7 @@ export default function Library({
                       role="radio"
                       aria-checked={sel}
                       onClick={() => setCount(val)}
-                      className={`min-h-10 rounded-lg text-sm font-medium transition-colors ${sel ? "bg-ink text-bg" : "bg-surface-2 text-muted hover:text-ink"}`}
+                      className={`min-h-10 rounded-lg text-sm font-medium transition-[color,background-color,transform] duration-200 active:scale-95 ${sel ? "bg-ink text-bg" : "bg-surface-2 text-muted hover:-translate-y-px hover:bg-surface-3 hover:text-ink"}`}
                     >
                       {n === -1 ? "All" : n}
                     </button>
@@ -275,9 +275,9 @@ export default function Library({
                     timeLimitMin,
                   })
                 }
-                className="btn-primary mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-semibold"
+                className="group btn-primary mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-semibold"
               >
-                <Play className="h-4 w-4 fill-current" /> Start {effectiveCount}-question test
+                <Play className="ico-pop h-4 w-4 fill-current" /> Start {effectiveCount}-question test
               </button>
             </div>
             </ScrollRise>

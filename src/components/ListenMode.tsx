@@ -228,8 +228,8 @@ export default function ListenMode({ banks, initialBankId, onBack }: { banks: Ba
   return (
     <div className="mx-auto w-full max-w-[1400px]">
       <div className="mb-6 flex items-center gap-3">
-        <button onClick={onBack} className="flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink" aria-label="Back">
-          <ArrowLeft className="h-5 w-5" />
+        <button onClick={onBack} className="group flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink" aria-label="Back">
+          <ArrowLeft className="ico-nudge-l h-5 w-5" />
         </button>
         <div className="flex-1">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -237,8 +237,8 @@ export default function ListenMode({ banks, initialBankId, onBack }: { banks: Ba
           </h1>
           <p className="text-sm text-muted">Each question is read aloud, followed by its correct answer. No wrong options, just what to remember.</p>
         </div>
-        <button onClick={() => setShowSettings((s) => !s)} aria-expanded={showSettings} className="btn-ghost inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm lg:hidden">
-          <SlidersHorizontal className="h-4 w-4" /> Settings
+        <button onClick={() => setShowSettings((s) => !s)} aria-expanded={showSettings} className="group btn-ghost inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm lg:hidden">
+          <SlidersHorizontal className="ico-pop h-4 w-4" /> Settings
         </button>
       </div>
 
@@ -317,19 +317,19 @@ export default function ListenMode({ banks, initialBankId, onBack }: { banks: Ba
                       aria-label="Position in the list"
                     />
                     <div className="mt-4 flex items-center justify-center gap-4">
-                      <button onClick={() => jump(idx - 1)} disabled={idx === 0} className="flex h-12 w-12 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30" aria-label="Previous question">
-                        <SkipBack className="h-5 w-5" />
+                      <button onClick={() => jump(idx - 1)} disabled={idx === 0} className="group flex h-12 w-12 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30" aria-label="Previous question">
+                        <SkipBack className="ico-nudge-l h-5 w-5" />
                       </button>
                       <motion.button
                         whileTap={{ scale: 0.94 }}
                         onClick={() => (playing ? pause() : void playFrom(idx))}
-                        className="btn-primary flex h-16 w-16 items-center justify-center rounded-full"
+                        className="group btn-primary flex h-16 w-16 items-center justify-center rounded-full"
                         aria-label={playing ? "Pause" : "Play"}
                       >
-                        {playing ? <Pause className="h-6 w-6 fill-current" /> : <Play className="ml-1 h-6 w-6 fill-current" />}
+                        {playing ? <Pause className="ico-pop h-6 w-6 fill-current" /> : <Play className="ico-pop ml-1 h-6 w-6 fill-current" />}
                       </motion.button>
-                      <button onClick={() => jump(idx + 1)} disabled={idx >= tracks.length - 1} className="flex h-12 w-12 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30" aria-label="Next question">
-                        <SkipForward className="h-5 w-5" />
+                      <button onClick={() => jump(idx + 1)} disabled={idx >= tracks.length - 1} className="group flex h-12 w-12 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30" aria-label="Next question">
+                        <SkipForward className="ico-nudge h-5 w-5" />
                       </button>
                     </div>
                     <p className="mt-3 text-center text-xs text-faint">

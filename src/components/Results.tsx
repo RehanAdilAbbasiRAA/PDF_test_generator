@@ -76,7 +76,7 @@ function ReviewRow({ item, chosen, index, flagged, open, onToggle }: { item: Tes
 
   return (
     <motion.li layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} className="panel overflow-hidden rounded-xl">
-      <button onClick={onToggle} aria-expanded={open} className="flex w-full items-start gap-3 p-4 text-left">
+      <button onClick={onToggle} aria-expanded={open} className="group flex w-full items-start gap-3 p-4 text-left transition-colors duration-200 hover:bg-surface-2/70">
         <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${tone}`} aria-label={status} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint">
@@ -106,7 +106,7 @@ function ReviewRow({ item, chosen, index, flagged, open, onToggle }: { item: Tes
             </span>
           )}
         </span>
-        <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-faint transition-transform duration-300 group-hover:text-ink ${open ? "rotate-180" : "group-hover:translate-y-0.5"}`} />
       </button>
       <AnimatePresence initial={false}>
         {open && (
@@ -130,8 +130,8 @@ function ReviewRow({ item, chosen, index, flagged, open, onToggle }: { item: Tes
                 <span>
                   {item.bankName} · #{item.q.number}, page {item.q.page}
                 </span>
-                <button onClick={listen} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-muted hover:bg-surface-2 hover:text-ink">
-                  <Volume2 className="h-4 w-4" /> Listen
+                <button onClick={listen} className="group inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-muted hover:bg-surface-2 hover:text-ink">
+                  <Volume2 className="ico-wiggle h-4 w-4" /> Listen
                 </button>
               </div>
             </div>
@@ -237,7 +237,7 @@ export default function Results({ session, onRetryWrong, onRetrySame, onHome }: 
                   animate={{ opacity: 1, y: 0, rotateX: 0 }}
                   transition={{ delay: 0.5 + k * 0.07, type: "spring", stiffness: 200, damping: 20 }}
                   style={{ transformPerspective: 600 }}
-                  className="rounded-xl bg-surface-2 p-3 text-left"
+                  className="card-hover rounded-xl border border-transparent bg-surface-2 p-3 text-left"
                 >
                   <t.icon className={`h-4 w-4 ${t.tone}`} aria-hidden />
                   <div className="mt-1.5 text-xl font-semibold tabular-nums">{t.value}</div>
@@ -250,15 +250,15 @@ export default function Results({ session, onRetryWrong, onRetrySame, onHome }: 
 
         <div className="mt-6 flex flex-col gap-2 border-t border-line pt-6 sm:flex-row">
           {stats.wrong + stats.skipped > 0 && (
-            <button onClick={onRetryWrong} className="btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold">
-              <RotateCcw className="h-4 w-4" /> Retry the {stats.wrong + stats.skipped} missed
+            <button onClick={onRetryWrong} className="group btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold">
+              <RotateCcw className="ico-spin h-4 w-4" /> Retry the {stats.wrong + stats.skipped} missed
             </button>
           )}
-          <button onClick={onRetrySame} className="btn-ghost inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium">
-            <Repeat className="h-4 w-4" /> Retake this test
+          <button onClick={onRetrySame} className="group btn-ghost inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium">
+            <Repeat className="ico-spin h-4 w-4" /> Retake this test
           </button>
-          <button onClick={onHome} className="btn-ghost inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium">
-            <Home className="h-4 w-4" /> New test
+          <button onClick={onHome} className="group btn-ghost inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium">
+            <Home className="ico-up h-4 w-4" /> New test
           </button>
         </div>
       </section>

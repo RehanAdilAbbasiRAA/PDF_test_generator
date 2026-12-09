@@ -152,14 +152,14 @@ export default function UploadStage({ banks, onBank, onError }: { banks: Bank[];
         >
           <button
             onClick={() => inputRef.current?.click()}
-            className="flex w-full flex-col items-center gap-3 rounded-[22px] px-6 py-9 text-center sm:flex-row sm:text-left"
+            className="group flex w-full flex-col items-center gap-3 rounded-[22px] px-6 py-9 text-center sm:flex-row sm:text-left"
             aria-describedby="drop-hint"
           >
             <motion.span
               animate={drag ? { y: -4, scale: 1.06 } : { y: 0, scale: 1 }}
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-ink shadow-[0_8px_24px_-10px_rgba(198,242,78,0.7)]"
             >
-              <FileUp className="h-6 w-6" />
+              <FileUp className="ico-up h-6 w-6" />
             </motion.span>
             <span className="flex-1">
               <span className="block text-base font-semibold">{drag ? "Release to drop it in the tray" : "Drop PDFs here, or click to browse"}</span>
@@ -182,8 +182,8 @@ export default function UploadStage({ banks, onBank, onError }: { banks: Bank[];
         </motion.div>
 
         <div className="mt-3">
-          <button onClick={() => setShowAdv((v) => !v)} aria-expanded={showAdv} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg text-xs text-faint hover:text-ink">
-            <SlidersHorizontal className="h-3.5 w-3.5" /> Advanced: read only some pages
+          <button onClick={() => setShowAdv((v) => !v)} aria-expanded={showAdv} className="group inline-flex min-h-9 items-center gap-1.5 rounded-lg text-xs text-faint hover:text-ink">
+            <SlidersHorizontal className="ico-pop h-3.5 w-3.5" /> Advanced: read only some pages
           </button>
           <AnimatePresence>
             {showAdv && (

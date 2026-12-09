@@ -195,8 +195,8 @@ export default function QuizRunner({
       {/* status bar */}
       <div className="panel sticky top-[72px] z-30 rounded-2xl px-3 py-2.5 sm:px-4">
         <div className="flex items-center gap-2">
-          <button onClick={() => { tts.stop(); onExit(withTime(session)); }} className="flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink" aria-label="Save and leave the test">
-            <LogOut className="h-4 w-4" />
+          <button onClick={() => { tts.stop(); onExit(withTime(session)); }} className="group flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink" aria-label="Save and leave the test">
+            <LogOut className="ico-nudge-l h-4 w-4" />
           </button>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{session.title}</div>
@@ -211,11 +211,11 @@ export default function QuizRunner({
             <Timer className="h-4 w-4 text-muted" />
             {remaining !== null ? formatDuration(remaining) : formatDuration(elapsed)}
           </div>
-          <button onClick={() => { setShowVoice((v) => !v); setShowNav(false); }} aria-expanded={showVoice} className={`flex h-10 w-10 items-center justify-center rounded-xl ${showVoice ? "bg-surface-3 text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`} aria-label="Read-aloud settings">
-            <Settings2 className="h-4 w-4" />
+          <button onClick={() => { setShowVoice((v) => !v); setShowNav(false); }} aria-expanded={showVoice} className={`group flex h-10 w-10 items-center justify-center rounded-xl ${showVoice ? "bg-surface-3 text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`} aria-label="Read-aloud settings">
+            <Settings2 className="ico-spin h-4 w-4" />
           </button>
-          <button onClick={() => { setShowNav((v) => !v); setShowVoice(false); }} aria-expanded={showNav} className={`flex h-10 w-10 items-center justify-center rounded-xl ${showNav ? "bg-surface-3 text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`} aria-label="Show all questions">
-            <Grid3x3 className="h-4 w-4" />
+          <button onClick={() => { setShowNav((v) => !v); setShowVoice(false); }} aria-expanded={showNav} className={`group flex h-10 w-10 items-center justify-center rounded-xl ${showNav ? "bg-surface-3 text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`} aria-label="Show all questions">
+            <Grid3x3 className="ico-pop h-4 w-4" />
           </button>
         </div>
         <div className="mt-2.5 flex gap-[3px]" aria-hidden>
@@ -313,7 +313,7 @@ export default function QuizRunner({
                 <div className="flex-1" />
                 <button
                   onClick={() => (ttsState.speaking ? tts.stop() : readQuestion())}
-                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 font-medium transition-colors ${ttsState.speaking ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
+                  className={`group inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 font-medium transition-colors ${ttsState.speaking ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
                   aria-label={ttsState.speaking ? "Stop reading" : "Read question aloud"}
                 >
                   {ttsState.speaking ? (
@@ -327,7 +327,7 @@ export default function QuizRunner({
                     </>
                   ) : (
                     <>
-                      <Volume2 className="h-4 w-4" /> Read
+                      <Volume2 className="ico-wiggle h-4 w-4" /> Read
                     </>
                   )}
                 </button>
@@ -338,9 +338,9 @@ export default function QuizRunner({
                     onChange({ ...session, flagged });
                   }}
                   aria-pressed={session.flagged[i]}
-                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 font-medium transition-colors ${session.flagged[i] ? "bg-warn-soft text-warn" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
+                  className={`group inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 font-medium transition-colors ${session.flagged[i] ? "bg-warn-soft text-warn" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
                 >
-                  <Flag className="h-3.5 w-3.5" /> {session.flagged[i] ? "Flagged" : "Flag"}
+                  <Flag className="ico-wiggle h-3.5 w-3.5" /> {session.flagged[i] ? "Flagged" : "Flag"}
                 </button>
               </div>
 
@@ -349,8 +349,8 @@ export default function QuizRunner({
                   title={item.q.passage.title}
                   text={item.q.passage.text}
                   action={
-                    <button onClick={() => say(item.q.passage!.text)} className="mr-2 flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink" aria-label="Read the passage aloud">
-                      <Volume2 className="h-4 w-4" />
+                    <button onClick={() => say(item.q.passage!.text)} className="group mr-2 flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink" aria-label="Read the passage aloud">
+                      <Volume2 className="ico-wiggle h-4 w-4" />
                     </button>
                   }
                 />
@@ -405,8 +405,8 @@ export default function QuizRunner({
 
       {/* controls */}
       <div className="mt-5 flex items-center gap-2">
-        <button onClick={() => go(i - 1)} disabled={i === 0} className="btn-ghost inline-flex min-h-12 items-center gap-2 rounded-xl px-4 text-sm font-medium" aria-label="Previous question">
-          <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">Previous</span>
+        <button onClick={() => go(i - 1)} disabled={i === 0} className="group btn-ghost inline-flex min-h-12 items-center gap-2 rounded-xl px-4 text-sm font-medium" aria-label="Previous question">
+          <ArrowLeft className="ico-nudge-l h-4 w-4" /> <span className="hidden sm:inline">Previous</span>
         </button>
         <p className="hidden flex-1 text-center text-xs text-faint md:block">
           <kbd className="font-mono">A–F</kbd> choose · <kbd className="font-mono">Enter</kbd> {practice ? "check / next" : "next"} · <kbd className="font-mono">R</kbd> read aloud
@@ -417,8 +417,8 @@ export default function QuizRunner({
             Finish
           </button>
         )}
-        <button onClick={(e) => primary(e)} disabled={primaryDisabled} className="btn-primary inline-flex min-h-12 items-center gap-2 rounded-xl px-5 text-sm font-semibold">
-          {primaryLabel} <ArrowRight className="h-4 w-4" />
+        <button onClick={(e) => primary(e)} disabled={primaryDisabled} className="group btn-primary inline-flex min-h-12 items-center gap-2 rounded-xl px-5 text-sm font-semibold">
+          {primaryLabel} <ArrowRight className="ico-nudge h-4 w-4" />
         </button>
       </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { AnimatePresence, motion, MotionConfig, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import { AlertTriangle, Clock, FileSearch, Headphones, PenLine, PlayCircle, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Bank } from "@/lib/types";
@@ -48,24 +48,57 @@ const STEPS = [
   { icon: Headphones, title: "Or just listen", text: "Questions and their correct answers read aloud by a natural AI voice." },
 ];
 
+function StepCard({ step, i, progress }: { step: (typeof STEPS)[number]; i: number; progress: MotionValue<number> }) {
+  // each card owns a slice of the scroll range, so they arrive one after another
+  const start = i * 0.16;
+  const end = start + 0.42;
+  const rotateX = useTransform(progress, [start, end], [-72, 0]);
+  const y = useTransform(progress, [start, end], [90, 0]);
+  const opacity = useTransform(progress, [start, start + 0.22], [0, 1]);
+  const lit = useTransform(progress, [end - 0.05, end + 0.08], [0, 1]);
+  const iconColor = useTransform(lit, [0, 1], ["#a1a1aa", "#0d1203"]);
+  const reduce = useReducedMotion();
+  return (
+    <motion.li style={reduce ? undefined : { rotateX, y, opacity, transformPerspective: 1200, transformOrigin: "50% 0%" }} className="min-w-0">
+      <div className="panel card-hover group relative h-full overflow-hidden rounded-2xl p-6 sm:p-7">
+        <span aria-hidden className="pointer-events-none absolute -right-3 -top-6 font-mono text-[7rem] font-semibold leading-none text-white/[0.03] transition-colors duration-500 group-hover:text-accent/[0.1]">
+          {i + 1}
+        </span>
+        <div className="relative flex items-center gap-3">
+          <span className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-surface-3 text-muted">
+            <motion.span aria-hidden className="absolute inset-0 rounded-xl bg-accent" style={{ opacity: reduce ? 1 : lit }} />
+            <motion.span className="relative" style={{ color: reduce ? "#0d1203" : iconColor }}>
+              <step.icon className="ico-pop h-5 w-5" aria-hidden />
+            </motion.span>
+          </span>
+          <span className="font-mono text-xs text-faint">Step 0{i + 1}</span>
+        </div>
+        <h3 className="mt-6 text-lg font-semibold">{step.title}</h3>
+        <p className="mt-2 text-sm leading-relaxed text-muted">{step.text}</p>
+      </div>
+    </motion.li>
+  );
+}
+
+/* scroll-driven story: the four steps turn up one by one and a line fills across them */
 function HowItWorks() {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.95", "end 0.6"] });
+  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 24, mass: 0.4 });
   return (
     <section aria-labelledby="how-title" className="py-20 sm:py-28">
       <SectionTitle id="how-title" eyebrow="How it works" title="From PDF to" accent="practice in seconds" />
-      <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" style={{ perspective: 1400 }}>
-        {STEPS.map((s, i) => (
-          <Reveal as="li" key={s.title} from="flip" delay={i * 0.12} duration={0.9} className="panel group relative overflow-hidden rounded-2xl p-6 sm:p-7">
-            <span aria-hidden className="pointer-events-none absolute -right-3 -top-6 font-mono text-[7rem] font-semibold leading-none text-white/[0.03] transition-colors duration-500 group-hover:text-accent/[0.08]">
-              {i + 1}
-            </span>
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-3 text-accent transition-transform duration-300 group-hover:-translate-y-0.5">
-              <s.icon className="h-5 w-5" aria-hidden />
-            </span>
-            <h3 className="mt-6 text-lg font-semibold">{s.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted">{s.text}</p>
-          </Reveal>
-        ))}
-      </ol>
+      <div ref={ref} className="relative">
+        <div aria-hidden className="absolute left-0 right-0 top-[-22px] hidden h-px bg-line xl:block">
+          <motion.div className="h-full origin-left bg-accent" style={{ scaleX: reduce ? 1 : progress }} />
+        </div>
+        <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5">
+          {STEPS.map((s, i) => (
+            <StepCard key={s.title} step={s} i={i} progress={progress} />
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }
@@ -133,8 +166,8 @@ function Modes() {
       <div className="grid gap-4 lg:grid-cols-3 xl:gap-6">
         {cards.map((c, i) => (
           <ScrollRise key={c.title} side={i === 0 ? -1 : i === 2 ? 1 : 0} tilt={i === 1 ? 34 : 22} distance={i === 1 ? 200 : 140}>
-            <article className="panel flex h-full flex-col rounded-3xl p-6 sm:p-7">
-              <div className="min-h-[190px] rounded-2xl border border-line bg-bg/70 p-4">{c.preview}</div>
+            <article className="panel card-hover group flex h-full flex-col rounded-3xl p-6 sm:p-7">
+              <div className="min-h-[190px] rounded-2xl border border-line bg-bg/70 p-4 transition-transform duration-500 group-hover:scale-[1.02]">{c.preview}</div>
               <h3 className="mt-6 text-xl font-semibold">{c.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-muted">{c.text}</p>
             </article>
@@ -173,8 +206,9 @@ function HistorySection({ history }: { history: AttemptSummary[] }) {
                 const pct = h.total ? Math.round((h.correct / h.total) * 100) : 0;
                 const tone = pct >= 75 ? "text-ok bg-ok-soft" : pct >= 50 ? "text-accent bg-accent-soft" : "text-bad bg-bad-soft";
                 return (
-                  <Reveal as="li" key={h.id} from="left" delay={Math.min(i, 6) * 0.06} duration={0.7} className="panel flex items-center gap-4 rounded-xl px-4 py-3.5 sm:px-5">
-                    <span className={`flex h-11 w-14 shrink-0 items-center justify-center rounded-lg text-sm font-semibold tabular-nums ${tone}`}>{pct}%</span>
+                  <Reveal as="li" key={h.id} from="left" delay={Math.min(i, 6) * 0.06} duration={0.7}>
+                  <div className="panel row-hover group flex items-center gap-4 rounded-xl px-4 py-3.5 sm:px-5">
+                    <span className={`flex h-11 w-14 shrink-0 items-center justify-center rounded-lg text-sm font-semibold tabular-nums transition-transform duration-300 group-hover:scale-105 ${tone}`}>{pct}%</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{h.title}</span>
                       <span className="block text-xs text-faint">{new Date(h.date).toLocaleString()}</span>
@@ -188,6 +222,7 @@ function HistorySection({ history }: { history: AttemptSummary[] }) {
                         <Clock className="h-3 w-3" /> {formatDuration(h.durationMs)}
                       </span>
                     </span>
+                  </div>
                   </Reveal>
                 );
               })}
@@ -197,7 +232,7 @@ function HistorySection({ history }: { history: AttemptSummary[] }) {
         <ScrollRise side={1} tilt={24}>
           <div className="panel grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line">
             {stats.map((st, k) => (
-              <div key={st.label} className={`bg-surface p-5 ${k === stats.length - 1 ? "col-span-2" : ""}`}>
+              <div key={st.label} className={`bg-surface p-5 transition-colors duration-200 hover:bg-surface-2 ${k === stats.length - 1 ? "col-span-2" : ""}`}>
                 <div className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">{st.value}</div>
                 <div className="mt-1 text-xs text-faint">{st.label}</div>
               </div>
@@ -293,7 +328,15 @@ function AppInner() {
       const el = document.getElementById(id);
       if (el) obs.observe(el);
     });
-    return () => obs.disconnect();
+    // the last section can't reach the middle of the screen, so treat "scrolled to the bottom" as History
+    const onScroll = () => {
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48) setSpy("history");
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [view, mounted, banks.length]);
 
   const navigate = (t: NavTarget) => {

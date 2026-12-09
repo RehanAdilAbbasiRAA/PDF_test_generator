@@ -97,9 +97,9 @@ export default function BrowseModal({ bank, onClose }: { bank: Bank; onClose: ()
                 setRevealed(new Set());
               }}
               aria-pressed={hide}
-              className="btn-ghost inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm"
+              className="group btn-ghost inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm"
             >
-              {hide ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {hide ? <EyeOff className="ico-blink h-4 w-4" /> : <Eye className="ico-blink h-4 w-4" />}
               {hide ? "Answers covered" : "Answers shown"}
             </button>
           </div>
@@ -116,7 +116,7 @@ export default function BrowseModal({ bank, onClose }: { bank: Bank; onClose: ()
             const item: TestItem = { q, bankName: bank.name, order: q.groups.map((g) => g.options.map((_, i) => i)) };
             const show = !hide || revealed.has(q.id);
             return (
-              <article key={q.id} className="rounded-xl border border-line bg-surface-2/50 p-4">
+              <article key={q.id} className="rounded-xl border border-line bg-surface-2/50 p-4 transition-colors duration-200 hover:border-line-strong hover:bg-surface-2">
                 <div className="mb-2 flex flex-wrap gap-2 text-xs text-faint">
                   <span className="font-medium text-muted">#{q.number}</span>
                   <span>{q.section}</span>
