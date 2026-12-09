@@ -215,7 +215,8 @@ export default function Results({ session, onRetryWrong, onRetrySame, onHome }: 
   const allOpen = list.slice(0, limit).every(({ k }) => openSet.has(k));
 
   return (
-    <div className="mx-auto w-full max-w-4xl">
+    <div className="mx-auto w-full max-w-4xl xl:max-w-[1400px]">
+      <div className="grid items-start gap-4 xl:grid-cols-[1.2fr_1fr] xl:gap-6">
       {/* summary */}
       <section className="panel rounded-3xl p-5 sm:p-8" aria-labelledby="result-title">
         <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
@@ -264,11 +265,11 @@ export default function Results({ session, onRetryWrong, onRetrySame, onHome }: 
 
       {/* topics */}
       {stats.bySection.length > 1 && (
-        <section className="panel mt-4 rounded-3xl p-5 sm:p-8" aria-labelledby="topics-title">
+        <section className="panel rounded-3xl p-5 sm:p-8" aria-labelledby="topics-title">
           <h2 id="topics-title" className="text-lg font-semibold">
             By topic <span className="text-sm font-normal text-faint">weakest first</span>
           </h2>
-          <ul className="mt-4 grid gap-x-8 gap-y-3 md:grid-cols-2">
+          <ul className="nice-scroll mt-4 grid gap-x-8 gap-y-3 md:grid-cols-2 xl:max-h-[420px] xl:grid-cols-1 xl:overflow-y-auto xl:pr-2">
             {stats.bySection.map(([name, s], k) => {
               const p = Math.round((s.c / s.t) * 100);
               return (
@@ -294,6 +295,8 @@ export default function Results({ session, onRetryWrong, onRetrySame, onHome }: 
           </ul>
         </section>
       )}
+
+      </div>
 
       {/* review */}
       <section className="mt-10" aria-labelledby="review-title">
@@ -333,7 +336,7 @@ export default function Results({ session, onRetryWrong, onRetrySame, onHome }: 
           </div>
         </div>
 
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-4 grid items-start gap-2 2xl:grid-cols-2">
           <AnimatePresence mode="popLayout" initial={false}>
             {list.slice(0, limit).map(({ it, k, a }) => (
               <ReviewRow

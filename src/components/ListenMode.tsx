@@ -226,7 +226,7 @@ export default function ListenMode({ banks, initialBankId, onBack }: { banks: Ba
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl">
+    <div className="mx-auto w-full max-w-[1400px]">
       <div className="mb-6 flex items-center gap-3">
         <button onClick={onBack} className="flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-ink" aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
@@ -245,7 +245,7 @@ export default function ListenMode({ banks, initialBankId, onBack }: { banks: Ba
       {!banks.length ? (
         <div className="panel rounded-2xl p-8 text-center text-muted">Add a PDF first, then come back to listen.</div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="grid gap-6 lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_380px] xl:gap-8">
           <div className="min-w-0">
             <AnimatePresence>
               {showSettings && (

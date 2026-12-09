@@ -16,6 +16,7 @@ import { PrefsProvider } from "./prefs";
 import QuizRunner from "./QuizRunner";
 import Results from "./Results";
 import UploadStage from "./UploadStage";
+import { Reveal, ScrollProgressBar, ScrollRise, SectionTitle } from "./motion";
 
 type View = "home" | "quiz" | "results" | "listen";
 interface Toast {
@@ -49,67 +50,161 @@ const STEPS = [
 
 function HowItWorks() {
   return (
-    <section aria-labelledby="how-title" className="py-16 sm:py-20">
-      <h2 id="how-title" className="sr-only">
-        How it works
-      </h2>
-      <ol className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+    <section aria-labelledby="how-title" className="py-20 sm:py-28">
+      <SectionTitle id="how-title" eyebrow="How it works" title="From PDF to" accent="practice in seconds" />
+      <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" style={{ perspective: 1400 }}>
         {STEPS.map((s, i) => (
-          <motion.li
-            key={s.title}
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-60px" }}
-            transition={{ delay: i * 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="bg-bg p-6"
-          >
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-xs text-faint">0{i + 1}</span>
-              <s.icon className="h-5 w-5 text-accent" aria-hidden />
-            </div>
-            <h3 className="mt-4 font-semibold">{s.title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted">{s.text}</p>
-          </motion.li>
+          <Reveal as="li" key={s.title} from="flip" delay={i * 0.12} duration={0.9} className="panel group relative overflow-hidden rounded-2xl p-6 sm:p-7">
+            <span aria-hidden className="pointer-events-none absolute -right-3 -top-6 font-mono text-[7rem] font-semibold leading-none text-white/[0.03] transition-colors duration-500 group-hover:text-accent/[0.08]">
+              {i + 1}
+            </span>
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-3 text-accent transition-transform duration-300 group-hover:-translate-y-0.5">
+              <s.icon className="h-5 w-5" aria-hidden />
+            </span>
+            <h3 className="mt-6 text-lg font-semibold">{s.title}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted">{s.text}</p>
+          </Reveal>
         ))}
       </ol>
     </section>
   );
 }
 
-function HistorySection({ history }: { history: AttemptSummary[] }) {
+/* three ways to use the same questions, each with a small live-looking preview */
+function Modes() {
+  const cards = [
+    {
+      title: "Exam mode",
+      text: "Answer everything first. Then a score, a topic-by-topic breakdown, and the reason behind every miss.",
+      preview: (
+        <div className="space-y-2">
+          {["Islamabad", "Karachi", "Lahore", "Quetta"].map((o, k) => (
+            <div key={o} className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm ${k === 0 ? "border-accent bg-accent-soft" : "border-line bg-surface-2"}`}>
+              <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold ${k === 0 ? "bg-accent text-accent-ink" : "bg-surface-3 text-muted"}`}>{"ABCD"[k]}</span>
+              {o}
+            </div>
+          ))}
+        </div>
+      ),
+    },
+    {
+      title: "Practice mode",
+      text: "Instant right or wrong after each question, with the explanation from the book right there.",
+      preview: (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2.5 rounded-lg border border-bad/60 bg-bad-soft px-3 py-2 text-sm">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-bad text-[11px] font-semibold text-bg">✕</span> 1/4
+          </div>
+          <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-ok/60 px-3 py-2 text-sm">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ok-soft text-[11px] font-semibold text-ok">A</span> 1/2
+            <span className="ml-auto text-xs text-ok">Correct answer</span>
+          </div>
+          <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">A fair coin has two equal outcomes, so one head out of two.</p>
+        </div>
+      ),
+    },
+    {
+      title: "Listen & learn",
+      text: "Questions and only their correct answers, read aloud by a natural AI voice. Revise with your eyes closed.",
+      preview: (
+        <div className="flex h-full flex-col justify-between gap-4">
+          <div className="flex h-16 items-end justify-center gap-1" aria-hidden>
+            {Array.from({ length: 28 }).map((_, k) => (
+              <motion.span
+                key={k}
+                className="w-1.5 rounded-full bg-accent/80"
+                initial={{ height: 6 }}
+                whileInView={{ height: [6, 10 + ((k * 37) % 46), 8, 14 + ((k * 23) % 40), 6] }}
+                transition={{ duration: 2.4, repeat: Infinity, delay: k * 0.04, ease: "easeInOut" }}
+              />
+            ))}
+          </div>
+          <div className="rounded-lg border border-accent/50 bg-accent-soft px-3 py-2 text-sm">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-accent">Correct answer</div>
+            B. Mitochondria
+          </div>
+        </div>
+      ),
+    },
+  ];
   return (
-    <section id="history" className="scroll-mt-20 pt-20" aria-labelledby="history-title">
-      <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.5 }}>
-        <p className="text-sm font-medium text-accent">Progress</p>
-        <h2 id="history-title" className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Recent <span className="serif italic">attempts</span>
-        </h2>
-      </motion.div>
-      {history.length === 0 ? (
-        <p className="panel mt-6 rounded-2xl p-6 text-sm text-muted">Finished tests show up here with their score and time.</p>
-      ) : (
-        <ul className="panel mt-6 divide-y divide-line overflow-hidden rounded-2xl">
-          {history.slice(0, 10).map((h, i) => {
-            const pct = h.total ? Math.round((h.correct / h.total) * 100) : 0;
-            const tone = pct >= 75 ? "text-ok bg-ok-soft" : pct >= 50 ? "text-accent bg-accent-soft" : "text-bad bg-bad-soft";
-            return (
-              <motion.li key={h.id} initial={{ opacity: 0, x: -10 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.04 }} className="flex items-center gap-4 px-4 py-3.5 sm:px-5">
-                <span className={`flex h-11 w-14 shrink-0 items-center justify-center rounded-lg text-sm font-semibold tabular-nums ${tone}`}>{pct}%</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{h.title}</span>
-                  <span className="block text-xs text-faint">{new Date(h.date).toLocaleString()}</span>
-                </span>
-                <span className="hidden shrink-0 text-right text-xs text-muted sm:block">
-                  {h.correct}/{h.total} correct
-                  <span className="mt-0.5 flex items-center justify-end gap-1 text-faint">
-                    <Clock className="h-3 w-3" /> {formatDuration(h.durationMs)}
-                  </span>
-                </span>
-              </motion.li>
-            );
-          })}
-        </ul>
-      )}
+    <section aria-labelledby="modes-title" className="pb-20 sm:pb-28">
+      <SectionTitle id="modes-title" eyebrow="Three ways to prepare" title="Test it, drill it," accent="or hear it" />
+      <div className="grid gap-4 lg:grid-cols-3 xl:gap-6">
+        {cards.map((c, i) => (
+          <ScrollRise key={c.title} side={i === 0 ? -1 : i === 2 ? 1 : 0} tilt={i === 1 ? 34 : 22} distance={i === 1 ? 200 : 140}>
+            <article className="panel flex h-full flex-col rounded-3xl p-6 sm:p-7">
+              <div className="min-h-[190px] rounded-2xl border border-line bg-bg/70 p-4">{c.preview}</div>
+              <h3 className="mt-6 text-xl font-semibold">{c.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{c.text}</p>
+            </article>
+          </ScrollRise>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function HistorySection({ history }: { history: AttemptSummary[] }) {
+  const total = history.length;
+  const avg = total ? Math.round(history.reduce((s, h) => s + (h.total ? h.correct / h.total : 0), 0) / total * 100) : 0;
+  const best = total ? Math.max(...history.map((h) => (h.total ? Math.round((h.correct / h.total) * 100) : 0))) : 0;
+  const answered = history.reduce((s, h) => s + h.total, 0);
+  const time = history.reduce((s, h) => s + h.durationMs, 0);
+  const stats = [
+    { label: "Tests taken", value: total.toString() },
+    { label: "Average score", value: `${avg}%` },
+    { label: "Best score", value: `${best}%` },
+    { label: "Questions answered", value: answered.toLocaleString() },
+    { label: "Time practising", value: formatDuration(time) },
+  ];
+  return (
+    <section id="history" className="scroll-mt-20 pt-24 sm:pt-32" aria-labelledby="history-title">
+      <SectionTitle id="history-title" eyebrow="Progress" title="Recent" accent="attempts" />
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_420px] xl:gap-8">
+        <div className="min-w-0">
+          {history.length === 0 ? (
+            <Reveal from="up" className="panel rounded-2xl p-6 text-sm text-muted">
+              Finished tests show up here with their score and time.
+            </Reveal>
+          ) : (
+            <ul className="space-y-2">
+              {history.slice(0, 10).map((h, i) => {
+                const pct = h.total ? Math.round((h.correct / h.total) * 100) : 0;
+                const tone = pct >= 75 ? "text-ok bg-ok-soft" : pct >= 50 ? "text-accent bg-accent-soft" : "text-bad bg-bad-soft";
+                return (
+                  <Reveal as="li" key={h.id} from="left" delay={Math.min(i, 6) * 0.06} duration={0.7} className="panel flex items-center gap-4 rounded-xl px-4 py-3.5 sm:px-5">
+                    <span className={`flex h-11 w-14 shrink-0 items-center justify-center rounded-lg text-sm font-semibold tabular-nums ${tone}`}>{pct}%</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{h.title}</span>
+                      <span className="block text-xs text-faint">{new Date(h.date).toLocaleString()}</span>
+                    </span>
+                    <span className="hidden h-1.5 w-32 overflow-hidden rounded-full bg-surface-3 md:block" aria-hidden>
+                      <span className={`block h-full rounded-full ${pct >= 75 ? "bg-ok" : pct >= 50 ? "bg-accent" : "bg-bad"}`} style={{ width: `${Math.max(pct, 3)}%` }} />
+                    </span>
+                    <span className="hidden shrink-0 text-right text-xs text-muted sm:block">
+                      {h.correct}/{h.total} correct
+                      <span className="mt-0.5 flex items-center justify-end gap-1 text-faint">
+                        <Clock className="h-3 w-3" /> {formatDuration(h.durationMs)}
+                      </span>
+                    </span>
+                  </Reveal>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        <ScrollRise side={1} tilt={24}>
+          <div className="panel grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line">
+            {stats.map((st, k) => (
+              <div key={st.label} className={`bg-surface p-5 ${k === stats.length - 1 ? "col-span-2" : ""}`}>
+                <div className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">{st.value}</div>
+                <div className="mt-1 text-xs text-faint">{st.label}</div>
+              </div>
+            ))}
+          </div>
+        </ScrollRise>
+      </div>
     </section>
   );
 }
@@ -287,9 +382,10 @@ function AppInner() {
         Skip to content
       </a>
       <div aria-hidden className="paper-dots pointer-events-none fixed inset-x-0 top-0 -z-10 h-[90vh]" />
+      {view === "home" && <ScrollProgressBar />}
       <Navbar active={activeNav} onNavigate={navigate} inTest={view === "quiz"} />
 
-      <main id="main" className="mx-auto min-h-[70vh] w-full max-w-7xl px-4 pb-24 pt-4 sm:px-6">
+      <main id="main" className="shell min-h-[70vh] overflow-x-clip pb-24 pt-4">
         <AnimatePresence mode="wait">
           {view === "home" && (
             <motion.div key="home" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
@@ -328,6 +424,7 @@ function AppInner() {
               </AnimatePresence>
               <UploadStage banks={banks} onBank={addBank} onError={(m) => toast(m, "error")} />
               <HowItWorks />
+              <Modes />
               {mounted && (
                 <Library
                   banks={banks}
@@ -378,7 +475,7 @@ function AppInner() {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-8 text-xs text-faint sm:flex-row sm:px-6">
+        <div className="shell flex flex-col items-center justify-between gap-3 py-8 text-xs text-faint sm:flex-row">
           <span className="flex items-center gap-2">
             <LogoMark className="h-5 w-5" /> PDF Test Generator
           </span>

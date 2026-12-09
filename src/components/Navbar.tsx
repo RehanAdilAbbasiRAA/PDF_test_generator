@@ -68,7 +68,7 @@ export default function Navbar({ active, onNavigate, inTest }: { active: NavTarg
 
   return (
     <header className={`sticky top-0 z-40 transition-[background,border-color,backdrop-filter] duration-300 ${scrolled || open ? "border-b border-line bg-bg/80 backdrop-blur-xl" : "border-b border-transparent"}`}>
-      <nav className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6" aria-label="Main">
+      <nav className="shell flex h-16 items-center gap-4" aria-label="Main">
         <button onClick={() => go("upload")} className="flex items-center gap-2.5 rounded-lg" aria-label="PDF Test Generator, home">
           <LogoMark />
           <span className="text-[15px] font-semibold tracking-tight">PDF Test Generator</span>
@@ -117,7 +117,7 @@ export default function Navbar({ active, onNavigate, inTest }: { active: NavTarg
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden border-t border-line md:hidden"
           >
-            <ul className="mx-auto max-w-7xl space-y-1 px-4 py-3">
+            <ul className="shell space-y-1 py-3">
               {LINKS.map((l, i) => (
                 <motion.li key={l.id} initial={{ x: -12, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.04 * i }}>
                   <button

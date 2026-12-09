@@ -3,6 +3,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Float, Lightformer, RoundedBox } from "@react-three/drei";
 import { useEffect, useMemo, useRef } from "react";
+import type { MotionValue } from "motion/react";
 import * as THREE from "three";
 
 export interface SceneSheet {
@@ -232,7 +233,7 @@ function Token({ letter, correct, position, delay }: { letter: string; correct?:
   );
 }
 
-function Rig({ children }: { children: React.ReactNode }) {
+function Rig({ children, scroll }: { children: React.ReactNode; scroll?: MotionValue<number> }) {
   const ref = useRef<THREE.Group>(null);
   const { camera, pointer } = useThree();
   useEffect(() => {
@@ -241,20 +242,22 @@ function Rig({ children }: { children: React.ReactNode }) {
   useFrame((_, dt) => {
     if (!ref.current) return;
     const d = Math.min(dt, 0.05);
-    ref.current.rotation.y = THREE.MathUtils.damp(ref.current.rotation.y, -0.32 + pointer.x * 0.22, 3, d);
-    ref.current.rotation.x = THREE.MathUtils.damp(ref.current.rotation.x, -pointer.y * 0.06, 3, d);
+    const s = scroll?.get() ?? 0;
+    ref.current.rotation.y = THREE.MathUtils.damp(ref.current.rotation.y, -0.32 + pointer.x * 0.22 + s * 0.9, 3, d);
+    ref.current.rotation.x = THREE.MathUtils.damp(ref.current.rotation.x, -pointer.y * 0.06 + s * 0.45, 3, d);
+    ref.current.position.y = THREE.MathUtils.damp(ref.current.position.y, -s * 0.6, 4, d);
   });
   return <group ref={ref}>{children}</group>;
 }
 
-export default function HeroScene({ sheets, pending }: { sheets: SceneSheet[]; pending: ScenePending[] }) {
+export default function HeroScene({ sheets, pending, scroll, active = true }: { sheets: SceneSheet[]; pending: ScenePending[]; scroll?: MotionValue<number>; active?: boolean }) {
   const shown = sheets.slice(-12);
   return (
-    <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 3.3, 5.4], fov: 34 }} gl={{ antialias: true, alpha: true }} style={{ touchAction: "pan-y" }}>
+    <Canvas frameloop={active ? "always" : "never"} shadows dpr={[1, 1.75]} performance={{ min: 0.6 }} camera={{ position: [0, 3.3, 5.4], fov: 34 }} gl={{ antialias: true, alpha: true }} style={{ touchAction: "pan-y" }}>
       <ambientLight intensity={0.5} />
       <pointLight position={[-3, 3, 3]} intensity={6} color="#ffffff" />
       <directionalLight position={[3, 6, 4]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} />
-      <Rig>
+      <Rig scroll={scroll}>
         <Tray />
         {shown.map((s, i) => (
           <Sheet key={s.id} sheet={s} index={i} />
@@ -265,7 +268,7 @@ export default function HeroScene({ sheets, pending }: { sheets: SceneSheet[]; p
         <Token letter="C" position={[1.55, 0.55, 1.0]} delay={0.6} />
         <Token letter="D" position={[-1.45, 0.4, 1.15]} delay={0.9} />
       </Rig>
-      <ContactShadows position={[0, -0.05, 0]} opacity={0.55} scale={9} blur={2.4} far={2.5} />
+      <ContactShadows position={[0, -0.05, 0]} opacity={0.55} scale={9} blur={2.4} far={2.5} resolution={256} />
       <Environment resolution={256}>
         <group rotation={[-Math.PI / 3, 0, 1]}>
           <Lightformer form="circle" intensity={3} rotation-x={Math.PI / 2} position={[0, 5, -9]} scale={2} />

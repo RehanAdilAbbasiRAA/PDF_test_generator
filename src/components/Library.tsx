@@ -5,6 +5,7 @@ import { BookOpen, Check, Eye, Headphones, Play, RotateCcw, Shuffle, Sparkles, T
 import { useMemo, useState } from "react";
 import type { Bank } from "@/lib/types";
 import type { TestMode } from "@/lib/quiz";
+import { Reveal, ScrollRise, SectionTitle } from "./motion";
 
 export interface TestConfig {
   bankIds: string[];
@@ -71,16 +72,15 @@ export default function Library({
 
   return (
     <section id="test" className="scroll-mt-20">
-      <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} className="mb-8">
-        <p className="text-sm font-medium text-accent">Step 2</p>
-        <h2 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Build a <span className="serif italic">test</span>
-        </h2>
-        <p className="mt-2 max-w-2xl text-muted">Pick the PDFs and topics, set the length, and go. Questions are drawn from every topic and from the start, middle and end of each section.</p>
-      </motion.div>
+      <SectionTitle
+        eyebrow="Step 2"
+        title="Build a"
+        accent="test"
+        sub="Pick the PDFs and topics, set the length, and go. Questions are drawn from every topic and from the start, middle and end of each section."
+      />
 
       {!banks.length ? (
-        <div className="panel rounded-3xl p-8 text-center sm:p-10">
+        <Reveal from="zoom" className="panel rounded-3xl p-8 text-center sm:p-10">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-2">
             <BookOpen className="h-6 w-6 text-muted" />
           </div>
@@ -91,24 +91,17 @@ export default function Library({
           <a href="#upload" className="btn-primary mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold">
             Add a PDF
           </a>
-        </div>
+        </Reveal>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
+        <div className="grid gap-6 lg:grid-cols-[1fr_400px] xl:grid-cols-[1fr_440px] xl:gap-8 2xl:gap-10">
           {/* banks */}
-          <div className="min-w-0 space-y-4">
+          <div className="grid min-w-0 content-start gap-4 2xl:grid-cols-2">
             {banks.map((b, bi) => {
               const on = !excluded.has(b.id);
               const secs = sectionsFor(b);
               return (
-                <motion.article
-                  key={b.id}
-                  layout
-                  initial={{ opacity: 0, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: "-40px" }}
-                  transition={{ duration: 0.5, delay: bi * 0.05, ease: [0.22, 1, 0.36, 1] }}
-                  className={`panel rounded-2xl p-4 transition-opacity sm:p-5 ${on ? "" : "opacity-50"}`}
-                >
+                <Reveal as="article" key={b.id} from={bi % 2 ? "right" : "left"} delay={(bi % 2) * 0.08} amount={0.15} className="min-w-0">
+                  <div className={`panel h-full rounded-2xl p-4 transition-opacity duration-300 sm:p-5 ${on ? "" : "opacity-50"}`}>
                   <div className="flex items-start gap-3">
                     <button
                       onClick={() =>
@@ -191,20 +184,15 @@ export default function Library({
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                </motion.article>
+                  </div>
+                </Reveal>
               );
             })}
           </div>
 
           {/* builder */}
-          <motion.aside
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-40px" }}
-            transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-            className="min-w-0 lg:sticky lg:top-20 lg:self-start"
-            aria-label="Test settings"
-          >
+          <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start" aria-label="Test settings">
+            <ScrollRise side={1} tilt={30}>
             <div className="panel rounded-2xl p-5 sm:p-6">
               <div className="flex items-baseline justify-between">
                 <span className="text-sm font-medium text-muted">Questions</span>
@@ -292,7 +280,8 @@ export default function Library({
                 <Play className="h-4 w-4 fill-current" /> Start {effectiveCount}-question test
               </button>
             </div>
-          </motion.aside>
+            </ScrollRise>
+          </aside>
         </div>
       )}
     </section>

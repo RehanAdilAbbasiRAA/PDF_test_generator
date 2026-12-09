@@ -191,7 +191,7 @@ export default function QuizRunner({
   const primaryDisabled = practice && !checked ? !isAnswered(item, chosen) : false;
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="mx-auto w-full max-w-3xl xl:max-w-4xl">
       {/* status bar */}
       <div className="panel sticky top-[72px] z-30 rounded-2xl px-3 py-2.5 sm:px-4">
         <div className="flex items-center gap-2">

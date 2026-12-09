@@ -1,9 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { FileUp, SlidersHorizontal } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Bank } from "@/lib/types";
 import { parsePdfFile, type ParseProgress } from "@/lib/pdf";
 import { sfx } from "@/lib/sound";
@@ -44,6 +44,25 @@ export default function UploadStage({ banks, onBank, onError }: { banks: Bank[];
   const sceneRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const reduce = useReducedMotion();
+
+  // scroll-linked parallax: text drifts up and fades, the 3D tray tilts away
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end start"] });
+  const textY = useTransform(scrollYProgress, [0, 1], [0, -120]);
+  const textOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
+  const sceneY = useTransform(scrollYProgress, [0, 1], [0, 90]);
+  const sceneScale = useTransform(scrollYProgress, [0, 1], [1, 0.9]);
+
+  // only render WebGL frames while the tray is on screen
+  const [sceneVisible, setSceneVisible] = useState(true);
+  useEffect(() => {
+    const el = sceneRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setSceneVisible(e.isIntersecting), { rootMargin: "100px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const handleFiles = useCallback(
     (files: File[], from?: { x: number; y: number }) => {
@@ -81,8 +100,8 @@ export default function UploadStage({ banks, onBank, onError }: { banks: Bank[];
   const total = banks.reduce((s, b) => s + b.stats.withAnswer, 0);
 
   return (
-    <section id="upload" className="relative grid items-center gap-8 pt-6 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pt-14">
-      <div className="min-w-0">
+    <section ref={sectionRef} id="upload" className="relative grid items-center lg:min-h-[min(820px,calc(100dvh-5rem))] gap-8 pt-6 lg:grid-cols-[1fr_1fr] lg:gap-12 lg:pt-10 2xl:grid-cols-[1fr_1.15fr] 2xl:gap-20">
+      <motion.div className="min-w-0" style={reduce ? undefined : { y: textY, opacity: textOpacity }}>
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
           <span className="h-1.5 w-1.5 rounded-full bg-accent" />
           Works with PDFs from ChatGPT, Claude, Gemini, DeepSeek and books
@@ -198,13 +217,13 @@ export default function UploadStage({ banks, onBank, onError }: { banks: Bank[];
             )}
           </AnimatePresence>
         </div>
-      </div>
+      </motion.div>
 
       {/* 3D tray */}
       <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2, duration: 0.8, ease: [0.22, 1, 0.36, 1] }} className="relative min-w-0">
-        <div ref={sceneRef} className="relative h-[300px] w-full overflow-hidden sm:h-[380px] lg:h-[460px]" aria-hidden>
-          <HeroScene sheets={sheets} pending={pending} />
-        </div>
+        <motion.div ref={sceneRef} style={reduce ? undefined : { y: sceneY, scale: sceneScale }} className="relative h-[300px] w-full overflow-hidden sm:h-[400px] lg:h-[520px] 2xl:h-[640px]" aria-hidden>
+          <HeroScene sheets={sheets} pending={pending} scroll={scrollYProgress} active={sceneVisible} />
+        </motion.div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
           <div className="panel flex items-center gap-4 rounded-2xl px-4 py-2.5" role="status" aria-live="polite">
             {jobs.length ? (

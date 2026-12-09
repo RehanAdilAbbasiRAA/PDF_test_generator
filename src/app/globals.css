@@ -219,3 +219,11 @@ input[type="range"] {
     height: 10px;
   }
 }
+
+/* fluid page container: uses the width of large screens, keeps gutters */
+.shell {
+  width: 100%;
+  max-width: 1800px;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3.2vw, 4rem);
+}
